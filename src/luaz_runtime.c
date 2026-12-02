@@ -76,6 +76,10 @@ LUAZ_API void luaz_openlibs_ex(lua_State *L, uint32_t caps) {
         luaL_requiref(L, "fs", luaopen_luaz_fs, 1);
         lua_pop(L, 1);
     }
+    if (caps & LUAZ_CAP_THEME) {
+        luaL_requiref(L, "theme", luaopen_luaz_theme, 1);
+        lua_pop(L, 1);
+    }
     if (caps & LUAZ_CAP_DLL) {
         luaL_requiref(L, "dll", luaopen_luaz_dll, 1);
         lua_pop(L, 1);

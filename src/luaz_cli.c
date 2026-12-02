@@ -17,18 +17,18 @@ static void print_usage(void) {
         "%s — Zerdium Custom Scripting Runtime\n"
         "License: ZEC-1.0 (Free non-commercial; commercial use exclusively on Zerdium)\n\n"
         "Usage:\n"
-        "  luaz <script.luaz> [args...]                Run a .luaz script\n"
-        "  luaz -e \"<code>\"                            Execute inline Luaz snippet\n"
-        "  luaz --check <file.luaz>                    Validate syntax without executing\n"
-        "  luaz --pack <in.luaz> <out.lzpkg> [dll]     Compile .luaz into .lzpkg binary package\n"
-        "  luaz --inspect <file.lzpkg>                 Verify SHA-256 and print .lzpkg manifest JSON\n"
-        "  luaz --run-pkg <file.lzpkg>                 Load and execute a compiled .lzpkg package\n"
-        "  luaz --check-theme <file.ztheme>            Validate a .ztheme theme file\n"
-        "  luaz --pack-theme <in.ztheme> <out.ztheme>  Compile .ztheme into binary ZTHM v1\n"
-        "  luaz --describe-api                         Print full JSON API catalog (AI-friendly)\n"
-        "  luaz --new-plugin <id> [out.luaz]           Scaffold a .luaz plugin template\n"
-        "  luaz --version                              Show Luaz & Lua base version\n"
-        "  luaz                                        Start interactive REPL\n",
+        "  luaz <script.luaz> [args...]                  Run a .luaz script\n"
+        "  luaz -e \"<code>\"                              Execute inline Luaz snippet\n"
+        "  luaz --check <file.luaz>                      Validate syntax without executing\n"
+        "  luaz --pack <in.luaz> <out.lzpkg> [dll]       Compile plugin into custom .lzpkg binary\n"
+        "  luaz --inspect <file.lzpkg>                   Verify SHA-256 & print .lzpkg manifest JSON\n"
+        "  luaz --run-pkg <file.lzpkg>                   Load and run a compiled .lzpkg package\n"
+        "  luaz --check-theme <file.ztheme>              Validate a custom .ztheme file\n"
+        "  luaz --pack-theme <in.ztheme> <out.ztheme>    Compile .ztheme to binary ZTHM v1\n"
+        "  luaz --describe-api                           Print full JSON API catalog (AI-friendly)\n"
+        "  luaz --new-plugin <id> [out.luaz]             Scaffold a .luaz plugin template\n"
+        "  luaz --version                                Show Luaz & Lua base version\n"
+        "  luaz                                          Start interactive REPL\n",
         luaz_version()
     );
 }
@@ -40,37 +40,30 @@ static int scaffold_plugin(const char *id, const char *out_path) {
         out_path = default_path;
     }
     FILE *f = fopen(out_path, "wb");
-    if (!f) {
-        fprintf(stderr, "luaz: cannot write '%s'\n", out_path);
-        return 1;
-    }
+    if (!f) { fprintf(stderr, "luaz: cannot write '%s'\n", out_path); return 1; }
     fprintf(f,
-        "-- M1das Luaz Plugin: %s\n"
-        "-- Run: luaz %s\n\n"
+        "-- Luaz Plugin: %s\n\n"
         "return plugin.define({\n"
         "    id = \"%s\",\n"
         "    name = \"%s Plugin\",\n"
         "    version = \"1.0.0\",\n"
         "    author = \"Zerdium Developer\",\n"
-        "    description = \"Custom M1das remote access plugin written in Luaz (.luaz)\",\n"
+        "    description = \"Custom plugin written in Luaz (.luaz)\",\n"
         "    permissions = { \"m1das.log\", \"m1das.commands\" },\n\n"
         "    on_load = function(self)\n"
-        "        m1das.log(\"info\", \"Loaded plugin \" .. self.id .. \" v\" .. self.version)\n"
-        "        m1das.register_command(\"%s.ping\", function(args)\n"
-        "            return { ok = true, plugin = self.id, echo = args }\n"
-        "        end, \"Health check command for %s\")\n"
-        "    end,\n\n"
-        "    on_client_connect = function(client)\n"
-        "        m1das.log(\"info\", \"Client connected: \" .. tostring(client.hostname or client.ip))\n"
-        "    end,\n\n"
-        "    on_unload = function(self)\n"
-        "        m1das.log(\"info\", \"Unloaded plugin \" .. self.id)\n"
-        "    end,\n\n"
-        "    exports = {\n"
-        "        status = function() return { active = true, id = \"%s\" } end\n"
-        "    }\n"
+        "        m1das.register_command(\"%s.run\", function(args)\n"
+        "            return { ok = true, plugin = self.id, args = args }\n"
+        "        end, {\n"
+        "            label = \"%s Action\",\n"
+        "            category = \"Custom\",\n"
+        "            description = \"Run %s action\",\n"
+        "            options = {\n"
+        "                { key = \"message\", label = \"Message\", type = \"text\", default = \"Hello!\" }\n"
+        "            }\n"
+        "        })\n"
+        "    end\n"
         "})\n",
-        id, out_path, id, id, id, id, id
+        id, id, id, id, id, id
     );
     fclose(f);
     printf("Created plugin scaffold: %s\n", out_path);
@@ -98,7 +91,6 @@ static int run_repl(lua_State *L) {
         if (n == 0) continue;
         if (strcmp(line, "exit") == 0 || strcmp(line, "quit") == 0) break;
 
-        /* Try as expression first (`return <line>`), fallback to statement */
         char expr[4120];
         snprintf(expr, sizeof(expr), "return %s", line);
         int status = luaL_loadbuffer(L, expr, strlen(expr), "=stdin");
@@ -142,62 +134,54 @@ int main(int argc, char **argv) {
             return 0;
         }
         if (strcmp(argv[1], "--new-plugin") == 0) {
-            if (argc < 3) {
-                fprintf(stderr, "Usage: luaz --new-plugin <plugin_id> [output.luaz]\n");
-                return 1;
-            }
+            if (argc < 3) { fprintf(stderr, "Usage: luaz --new-plugin <id> [out.luaz]\n"); return 1; }
             return scaffold_plugin(argv[2], argc >= 4 ? argv[3] : NULL);
         }
         if (strcmp(argv[1], "--pack") == 0) {
-            if (argc < 4) {
-                fprintf(stderr, "Usage: luaz --pack <in.luaz> <out.lzpkg> [optional.dll]\n");
+            if (argc < 4) { fprintf(stderr, "Usage: luaz --pack <in.luaz> <out.lzpkg> [native.dll]\n"); return 1; }
+            char err[1024] = { 0 };
+            if (luaz_pack_plugin(argv[2], argv[3], argc >= 5 ? argv[4] : NULL, err, sizeof(err)) != LUA_OK) {
+                fprintf(stderr, "PACK ERROR: %s\n", err);
                 return 1;
             }
-            char err[512] = { 0 };
-            int st = luaz_pack_plugin(argv[2], argv[3], argc >= 5 ? argv[4] : NULL, err, sizeof(err));
-            if (st != LUA_OK) { fprintf(stderr, "pack error: %s\n", err); return 1; }
             printf("Packed %s -> %s\n", argv[2], argv[3]);
             return 0;
         }
         if (strcmp(argv[1], "--inspect") == 0) {
-            if (argc < 3) {
-                fprintf(stderr, "Usage: luaz --inspect <file.lzpkg>\n");
+            if (argc < 3) { fprintf(stderr, "Usage: luaz --inspect <file.lzpkg>\n"); return 1; }
+            char man[16384] = { 0 }, err[512] = { 0 };
+            if (luaz_inspect_package(argv[2], man, sizeof(man), err, sizeof(err)) != LUA_OK) {
+                fprintf(stderr, "INSPECT ERROR: %s\n", err);
                 return 1;
             }
-            char man[16384] = { 0 }, err[512] = { 0 };
-            int st = luaz_inspect_package(argv[2], man, sizeof(man), err, sizeof(err));
-            if (st != LUA_OK) { fprintf(stderr, "inspect error: %s\n", err); return 1; }
             printf("%s\n", man);
             return 0;
         }
     }
 
     lua_State *L = luaz_newstate();
-    if (!L) {
-        fprintf(stderr, "luaz: cannot create Lua state\n");
-        return 1;
-    }
+    if (!L) { fprintf(stderr, "luaz: cannot create Lua state\n"); return 1; }
     luaz_openlibs(L);
 
     int rc = 0;
     if (argc < 2) {
         rc = run_repl(L);
+    } else if (strcmp(argv[1], "--check") == 0) {
+        if (argc < 3) { fprintf(stderr, "Usage: luaz --check <file.luaz>\n"); rc = 1; }
+        else {
+            char err[1024] = { 0 };
+            if (luaz_check_syntax(L, argv[2], err, sizeof(err)) == LUA_OK) printf("OK: %s\n", argv[2]);
+            else { fprintf(stderr, "SYNTAX ERROR: %s\n", err); rc = 1; }
+        }
     } else if (strcmp(argv[1], "--run-pkg") == 0) {
-        if (argc < 3) {
-            fprintf(stderr, "Usage: luaz --run-pkg <file.lzpkg>\n");
+        if (argc < 3) { fprintf(stderr, "Usage: luaz --run-pkg <file.lzpkg>\n"); rc = 1; }
+        else if (luaz_load_package(L, argv[2]) != LUA_OK) {
+            fprintf(stderr, "PKG RUN ERROR: %s\n", lua_tostring(L, -1));
             rc = 1;
-        } else {
-            push_args(L, argc, argv, 2);
-            if (luaz_load_package(L, argv[2]) != LUA_OK) {
-                fprintf(stderr, "luaz pkg error: %s\n", lua_tostring(L, -1));
-                rc = 1;
-            }
         }
     } else if (strcmp(argv[1], "--check-theme") == 0) {
-        if (argc < 3) {
-            fprintf(stderr, "Usage: luaz --check-theme <file.ztheme>\n");
-            rc = 1;
-        } else {
+        if (argc < 3) { fprintf(stderr, "Usage: luaz --check-theme <file.ztheme>\n"); rc = 1; }
+        else {
             lua_getglobal(L, "theme");
             lua_getfield(L, -1, "load");
             lua_pushstring(L, argv[2]);
@@ -211,10 +195,8 @@ int main(int argc, char **argv) {
             }
         }
     } else if (strcmp(argv[1], "--pack-theme") == 0) {
-        if (argc < 4) {
-            fprintf(stderr, "Usage: luaz --pack-theme <in.ztheme> <out.ztheme>\n");
-            rc = 1;
-        } else {
+        if (argc < 4) { fprintf(stderr, "Usage: luaz --pack-theme <in.ztheme> <out.ztheme>\n"); rc = 1; }
+        else {
             lua_getglobal(L, "theme");
             lua_getfield(L, -1, "pack");
             lua_pushstring(L, argv[2]);
@@ -226,25 +208,9 @@ int main(int argc, char **argv) {
                 printf("Packed ZTHM theme: %s -> %s\n", argv[2], argv[3]);
             }
         }
-    } else if (strcmp(argv[1], "--check") == 0) {
-        if (argc < 3) {
-            fprintf(stderr, "Usage: luaz --check <file.luaz>\n");
-            rc = 1;
-        } else {
-            char err[1024] = { 0 };
-            if (luaz_check_syntax(L, argv[2], err, sizeof(err)) == LUA_OK) {
-                printf("OK: %s\n", argv[2]);
-                rc = 0;
-            } else {
-                fprintf(stderr, "SYNTAX ERROR: %s\n", err);
-                rc = 1;
-            }
-        }
     } else if (strcmp(argv[1], "-e") == 0) {
-        if (argc < 3) {
-            fprintf(stderr, "luaz: -e requires a code string\n");
-            rc = 1;
-        } else {
+        if (argc < 3) { fprintf(stderr, "luaz: -e requires a code string\n"); rc = 1; }
+        else {
             push_args(L, argc, argv, 2);
             if (luaz_dostring(L, argv[2], "=(command line)") != LUA_OK) {
                 fprintf(stderr, "luaz error: %s\n", lua_tostring(L, -1));

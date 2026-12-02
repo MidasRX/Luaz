@@ -18,7 +18,7 @@ if (-not (Test-Path $vcvars)) {
     $vcvars = "C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 }
 if (-not (Test-Path $vcvars)) {
-    throw "MSVC vcvars64.bat not found. Install Visual Studio 2022 C++ x64 build tools."
+    throw "MSVC vcvars64.bat not found."
 }
 
 $luaCore = Get-ChildItem (Join-Path $root "lua-core\*.c") |
@@ -29,27 +29,21 @@ $luazSrc = @(
     "luaz_runtime.c",
     "luaz_plugin.c",
     "luaz_dll.c",
+    "luaz_pkg.c",
+    "luaz_theme.c",
     "luaz_m1das.c",
     "luaz_json.c",
     "luaz_crypto.c",
     "luaz_fs.c",
-    "luaz_pkg.c",
-    "luaz_theme.c",
     "luaz_api_meta.c"
 ) | ForEach-Object { "`"$(Join-Path $root "src\$_")`"" }
 
+$ffiAsm = Join-Path $root "src\luaz_ffi_win64.asm"
 $allLibSrc = ($luaCore + $luazSrc) -join " "
 $incFlags = "/I `"$root\lua-core`" /I `"$root\include`""
-$asmSrc = Join-Path $root "src\luaz_ffi_win64.asm"
-$asmObj = Join-Path $root "obj\luaz_ffi_win64.obj"
 
-Write-Host "[0/5] Assembling Win64 FFI ABI trampoline (ml64)..." -ForegroundColor Cyan
-$cmd0 = "call `"$vcvars`" >nul 2>&1 && ml64 /nologo /c /Fo`"$asmObj`" `"$asmSrc`""
-cmd /c $cmd0
-if ($LASTEXITCODE -ne 0) { throw "Failed assembling luaz_ffi_win64.asm" }
-
-Write-Host "[1/5] Building bin\luaz.dll + bin\luaz.lib (shared Win64 runtime)..." -ForegroundColor Cyan
-$cmd1 = "call `"$vcvars`" >nul 2>&1 && cl /nologo /O2 /MD /W3 /D_CRT_SECURE_NO_WARNINGS /DLUA_BUILD_AS_DLL /DLUA_CORE /DLUA_LIB /DLUAZ_BUILD_DLL $incFlags /Fo`"$objDll\\`" /c $allLibSrc && link /nologo /DLL /OUT:`"$binDir\luaz.dll`" /IMPLIB:`"$binDir\luaz.lib`" `"$objDll\*.obj`" `"$asmObj`" bcrypt.lib kernel32.lib user32.lib"
+Write-Host "[1/5] Building bin\luaz.dll + bin\luaz.lib (shared Win64 runtime + MASM FFI)..." -ForegroundColor Cyan
+$cmd1 = "call `"$vcvars`" >nul 2>&1 && ml64 /nologo /c /Fo`"$objDll\luaz_ffi_win64.obj`" `"$ffiAsm`" && cl /nologo /O2 /MD /W3 /D_CRT_SECURE_NO_WARNINGS /DLUA_BUILD_AS_DLL /DLUA_CORE /DLUA_LIB /DLUAZ_BUILD_DLL $incFlags /Fo`"$objDll\\`" /c $allLibSrc && link /nologo /DLL /OUT:`"$binDir\luaz.dll`" /IMPLIB:`"$binDir\luaz.lib`" `"$objDll\*.obj`" bcrypt.lib kernel32.lib user32.lib"
 cmd /c $cmd1
 if ($LASTEXITCODE -ne 0) { throw "Failed building luaz.dll" }
 
@@ -60,7 +54,7 @@ cmd /c $cmd2
 if ($LASTEXITCODE -ne 0) { throw "Failed building luaz.exe" }
 
 Write-Host "[3/5] Building bin\luaz_static.lib (static library for single-file host embedding)..." -ForegroundColor Cyan
-$cmd3 = "call `"$vcvars`" >nul 2>&1 && cl /nologo /O2 /MT /W3 /D_CRT_SECURE_NO_WARNINGS $incFlags /Fo`"$objStatic\\`" /c $allLibSrc && lib /nologo /OUT:`"$binDir\luaz_static.lib`" `"$objStatic\*.obj`" `"$asmObj`""
+$cmd3 = "call `"$vcvars`" >nul 2>&1 && ml64 /nologo /c /Fo`"$objStatic\luaz_ffi_win64.obj`" `"$ffiAsm`" && cl /nologo /O2 /MT /W3 /D_CRT_SECURE_NO_WARNINGS $incFlags /Fo`"$objStatic\\`" /c $allLibSrc && lib /nologo /OUT:`"$binDir\luaz_static.lib`" `"$objStatic\*.obj`""
 cmd /c $cmd3
 if ($LASTEXITCODE -ne 0) { throw "Failed building luaz_static.lib" }
 

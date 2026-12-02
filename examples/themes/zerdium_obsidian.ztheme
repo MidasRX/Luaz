@@ -8,15 +8,14 @@
     "background": "#0E1015",
     "surface": "#161922",
     "surface_container": "#1D212D",
-    "surface_high": "#252B3B",
+    "surface_high": "#252A39",
     "primary": "#8AB4F8",
-    "on_primary": "#0C2348",
-    "primary_container": "#1E3A5F",
-    "secondary": "#7CE0C3",
-    "accent": "#A78BFA",
+    "on_primary": "#0A1E3D",
+    "primary_container": "#1E3354",
+    "secondary": "#7BDFF2",
     "text": "#E8ECF5",
-    "text_muted": "#9AA4BA",
-    "border": "#2E3547",
+    "text_muted": "#9AA4B8",
+    "border": "#2C3345",
     "success": "#5DD39E",
     "warning": "#F4B860",
     "error": "#F28B82"
@@ -25,7 +24,7 @@
     "card_radius": 18,
     "button_radius": 12,
     "input_radius": 10,
-    "font_scale": 1.0,
-    "animation_speed": 1.0
+    "window_padding": 16,
+    "font_scale": 1.0
   }
 }

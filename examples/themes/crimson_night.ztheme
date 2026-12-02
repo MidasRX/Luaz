@@ -1,0 +1,30 @@
+{
+  "id": "zerdium.crimson_night",
+  "name": "Crimson Night",
+  "version": "1.0.0",
+  "author": "MidasRX / Zerdium LLC",
+  "mode": "dark",
+  "colors": {
+    "background": "#120D10",
+    "surface": "#1C1318",
+    "surface_container": "#261920",
+    "surface_high": "#33212B",
+    "primary": "#FB7185",
+    "on_primary": "#3B0712",
+    "primary_container": "#4C1624",
+    "secondary": "#FDA4AF",
+    "text": "#F7E9ED",
+    "text_muted": "#B895A0",
+    "border": "#462A36",
+    "success": "#5DD39E",
+    "warning": "#F59E0B",
+    "error": "#F43F5E"
+  },
+  "metrics": {
+    "card_radius": 20,
+    "button_radius": 14,
+    "input_radius": 10,
+    "window_padding": 16,
+    "font_scale": 1.0
+  }
+}

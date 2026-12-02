@@ -1,50 +1,47 @@
-# Compiled Plugin Package Format (`.lzpkg` / `LZPK v1`)
+# Compiled Plugin Package Format (`.lzpkg` / `LZPK` v1)
 
-Luaz compiles `.luaz` plugins (and optional native Win64 `.dll` extensions) into a single binary **`.lzpkg`** package with SHA-256 integrity verification and stripped Lua 5.5.1 bytecode.
-
----
-
-## CLI Workflow
-
-```powershell
-# 1. Compile a .luaz plugin into .lzpkg
-.\bin\luaz.exe --pack examples\plugins\web_opener.luaz web_opener.lzpkg
-
-# 2. Bundle an optional native C++ plugin DLL inside the package
-.\bin\luaz.exe --pack examples\plugins\native_bridge.luaz native_bridge.lzpkg bin\sample_native_plugin.dll
-
-# 3. Verify SHA-256 and inspect manifest + selectable UI options JSON
-.\bin\luaz.exe --inspect web_opener.lzpkg
-
-# 4. Execute a compiled .lzpkg directly
-.\bin\luaz.exe --run-pkg web_opener.lzpkg
-```
+`.lzpkg` is Luaz's custom compiled binary format for distributing plugins cleanly and verifying integrity before loading in a host application.
 
 ---
 
-## Binary `LZPK v1` Layout (Little-Endian)
+## Binary Layout (Little-Endian)
 
 | Offset | Size | Field | Description |
 | :--- | :--- | :--- | :--- |
 | `0` | 4 | `magic` | ASCII `"LZPK"` |
-| `4` | 4 | `version` | `1` (`uint32`) |
-| `8` | 4 | `flags` | Bit 0: stripped bytecode, Bit 1: envelope encoded |
-| `12` | 4 | `manifest_len` | Length of UTF-8 JSON manifest + command options |
-| `16` | 4 | `bytecode_len` | Length of compiled Lua 5.5.1 bytecode chunk |
-| `20` | 4 | `dll_len` | Length of optional embedded Win64 native DLL |
-| `24` | 8 | `nonce` | 64-bit CSPRNG envelope nonce |
+| `4` | 4 | `version` | `uint32` = `1` |
+| `8` | 4 | `flags` | Bit `0`: stripped bytecode, Bit `1`: envelope encoded |
+| `12` | 4 | `manifest_len` | UTF-8 JSON metadata (plugin manifest + declared UI options) |
+| `16` | 4 | `bytecode_len` | Precompiled Lua 5.5.1 chunk |
+| `20` | 4 | `dll_len` | Optional bundled Win64 native plugin DLL |
+| `24` | 8 | `nonce` | 64-bit random envelope seed |
 | `32` | 32 | `sha256` | Windows CNG SHA-256 over `manifest || bytecode || dll` |
-| `64` | variable | payload | `manifest || encoded_bytecode || dll` |
+| `64` | `N` | `payload` | Concatenated `manifest`, encoded `bytecode`, optional `dll` |
 
-## C/C++ Host Loading API
+---
 
-```c
-// Inspect manifest JSON & UI options without executing bytecode
-luaz_inspect_package("plugins/web_opener.lzpkg", manifest_json, sizeof(manifest_json), err, sizeof(err));
+## Packing, Inspecting & Running via CLI
 
-// Verify SHA-256 and load compiled bytecode directly into VM
-luaz_load_package(L, "plugins/web_opener.lzpkg");
+```powershell
+# Compile a .luaz plugin into a custom .lzpkg binary
+.\bin\luaz.exe --pack examples\plugins\web_opener.luaz bin\web_opener.lzpkg
 
-// Or load directly from an in-memory buffer (e.g. received over network)
-luaz_load_package_bytes(L, bytes, len, "web_opener.lzpkg");
+# Verify SHA-256 and print extracted manifest + selectable UI options JSON
+.\bin\luaz.exe --inspect bin\web_opener.lzpkg
+
+# Execute the compiled package directly
+.\bin\luaz.exe --run-pkg bin\web_opener.lzpkg
+```
+
+## Loading from C/C++ Hosts
+
+```cpp
+// Inspect without running code (for UI plugin catalog / Enable switch)
+char manifest[16384], err[512];
+if (luaz_inspect_package("Plugins\\web_opener.lzpkg", manifest, sizeof(manifest), err, sizeof(err)) == LUA_OK) {
+    // Parse manifest JSON -> display name, toggle switch, selectable options
+}
+
+// Verify SHA-256 & load compiled bytecode when user enables/runs plugin
+luaz_load_package(L, "Plugins\\web_opener.lzpkg");
 ```

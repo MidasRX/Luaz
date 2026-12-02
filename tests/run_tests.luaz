@@ -154,6 +154,23 @@ local th2 = theme.load(packed_th)
 check("theme.load ZTHM binary roundtrip", th2.name == "Emerald Cyber" and th2.colors.background == "#0A1210")
 fs.remove(packed_th)
 
+-- 10. Full Win64 FFI dll.struct + GetCursorPos + Custom Theme (.ztheme / ZTHM)
+local POINT = dll.struct({ { "x", "i32" }, { "y", "i32" } })
+check("dll.struct sizeof(POINT) == 8", POINT:sizeof() == 8 and POINT:offsetof("y") == 4)
+local pt = POINT:new({ x = 111, y = 222 })
+check("dll.struct field read/write", pt.x == 111 and pt.y == 222)
+local u32 = assert(dll.load("user32.dll"))
+local GetCursorPos = u32:bind("GetCursorPos", "bool(ptr)")
+check("dll.bind GetCursorPos with dll.struct", type(GetCursorPos(pt)) == "boolean")
+
+local t1 = theme.load("examples\\themes\\emerald_cyber.ztheme")
+check("theme.load JSON .ztheme", t1.id == "zerdium.emerald_cyber" and t1.colors.primary == "#34D399")
+local packed_theme = "bin\\_test_theme.ztheme"
+check("theme.pack binary ZTHM", theme.pack("examples\\themes\\emerald_cyber.ztheme", packed_theme) == true)
+local t2 = theme.load(packed_theme)
+check("theme.load binary ZTHM verified", t2.name == t1.name and t2.colors.background == t1.colors.background)
+fs.remove(packed_theme)
+
 -- Clean unload
 check("plugin.unload", plugin.unload("zerdium.audit_guard") == true and plugin.get("zerdium.audit_guard") == nil)
 check("dll.unload_plugin", dll.unload_plugin("zerdium.sample_native") == true)
