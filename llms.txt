@@ -1,0 +1,70 @@
+# Luaz 1.0 (Lua 5.5.1) — AI Agent Context File (llms.txt)
+
+> Repository: https://github.com/MidasRX/Luaz
+> License: ZEC-1.0 — Free for personal/educational/open non-commercial use. Commercialization is permitted EXCLUSIVELY on Zerdium (Zerdium LLC / MidasRX). Commercial use in any non-Zerdium project is prohibited.
+
+## Core Facts
+- **Engine:** Official Lua 5.5.1 C core (`lua-core/`), Win64 x64 native.
+- **File extension:** `.luaz` (default `package.path` prioritizes `?.luaz`, `plugins\?.luaz`).
+- **Build:** `powershell -ExecutionPolicy Bypass -File build.ps1` -> produces `bin/luaz.dll`, `bin/luaz.lib`, `bin/luaz_static.lib`, `bin/luaz.exe`, `bin/luazc.exe`, `bin/sample_native_plugin.dll`.
+- **Test:** `.\bin\luaz.exe tests\run_tests.luaz` (39 automated assertions).
+
+## CLI Commands for AI Agents
+- `.\bin\luaz.exe --describe-api` -> Prints exact JSON specification of every built-in global, module, and signature.
+- `.\bin\luaz.exe --check <file.luaz>` -> Fast syntax check without executing.
+- `.\bin\luaz.exe --new-plugin <id> [out.luaz]` -> Generates a valid `.luaz` plugin scaffold.
+- `.\bin\luaz.exe <script.luaz>` -> Execute script.
+
+## Built-In Globals (No `require()` Needed)
+- `plugin`: `define(manifest)`, `load(path)`, `reload(id)`, `unload(id)`, `list()`, `get(id)`, `on(ev, fn, owner?)`, `emit(ev, ...)`, `call(id, fn, ...)`, `validate(manifest)`
+- `dll`: `load(path)`, `bind(lib, fn, sig)`, `load_plugin(path)`, `unload_plugin(id)`, `list_plugins()`, `buffer(size_or_str)`, `last_error()`
+- `m1das`: `version`, `log(lvl, msg)`, `clients()`, `register_command(name, fn, desc?)`, `list_commands()`, `dispatch_command(name, args?)`, `send_packet(id, ev, bytes?)`, `exec(id, cmd)`, `host_info()`
+- `json`: `encode(tbl)`, `decode(str)`
+- `crypto`: `sha256(bytes)`, `random_bytes(n)`, `to_hex(bytes)`, `from_hex(hex)`, `comms_magic(key32, cnonce16, snonce16)`
+- `fs`: `read(path)`, `write(path, bytes)`, `exists(path)`, `is_dir(path)`, `mkdir(path)`, `remove(path)`, `list(dir)`
+
+## Canonical `.luaz` Plugin Template
+```lua
+return plugin.define({
+    id = "zerdium.my_plugin",
+    name = "My Plugin",
+    version = "1.0.0",
+    author = "Zerdium",
+    permissions = { "m1das.commands", "dll.load" },
+    on_load = function(self)
+        m1das.register_command("my.cmd", function(args)
+            return { ok = true, input = args }
+        end, "Example command")
+    end,
+    on_client_connect = function(client)
+        m1das.log("info", "Connected: " .. tostring(client.hostname))
+    end,
+    exports = {
+        ping = function() return "pong" end
+    }
+})
+```
+
+## DLL Integration Patterns
+1. **Direct Win32 / C Export FFI (`dll.load` + `dll.bind`):**
+   Supported signature types: `void`, `bool`, `i32`, `u32`, `i64`, `u64`, `f64`, `ptr`, `str`, `wstr` (max 8 args).
+   ```lua
+   local k32 = assert(dll.load("kernel32.dll"))
+   local GetCurrentProcessId = k32:bind("GetCurrentProcessId", "u32()")
+   local pid = GetCurrentProcessId()
+   ```
+   Pass `dll.buffer(size)` to any `ptr` parameter for safe bounds-checked out-buffers.
+
+2. **Native C/C++ Luaz Plugin DLL (`include/luaz_plugin_abi.h`):**
+   Export `luaz_plugin_info()` (`abi_version = LUAZ_PLUGIN_ABI_VERSION` = 1) and `luaz_plugin_open(lua_State *L)` pushing a module table. Link against `bin/luaz.lib` with `/DLUA_BUILD_AS_DLL`. Load from `.luaz` with:
+   ```lua
+   local mod = dll.load_plugin("bin\\sample_native_plugin.dll")
+   ```
+
+## Detailed Documentation
+- `types/luaz.d.lua` — Full LuaLS / EmmyLua type signatures
+- `schemas/plugin.schema.json` — Plugin manifest JSON Schema
+- `docs/PLUGIN_API.md` — Plugin lifecycle, hot-reload & hooks
+- `docs/DLL_INTEGRATION.md` — Win64 DLL FFI & native C++ plugin authoring
+- `docs/EMBEDDING_M1DAS.md` — Embedding Luaz inside `M1das_x64.exe`
+- `docs/AI_DEV_GUIDE.md` — AI agent coding playbook

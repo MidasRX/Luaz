@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MidasRX/Luaz/schemas/plugin.schema.json",
+  "title": "Luaz Plugin Manifest",
+  "description": "Manifest contract passed to plugin.define({...}) in .luaz plugins for M1das / Zerdium",
+  "type": "object",
+  "required": ["id", "name", "version"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 2,
+      "pattern": "^[a-zA-Z0-9._-]+$",
+      "description": "Unique plugin slug or reverse-domain identifier (e.g. 'zerdium.sysinfo')"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable plugin display name"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+",
+      "description": "Semantic version string (SemVer)"
+    },
+    "author": {
+      "type": "string",
+      "description": "Plugin author or organization"
+    },
+    "description": {
+      "type": "string",
+      "description": "Short functional description for host UI and AI discovery"
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "m1das.log",
+          "m1das.clients",
+          "m1das.commands",
+          "m1das.hooks",
+          "m1das.packets",
+          "m1das.exec",
+          "dll.load",
+          "dll.load_plugin",
+          "crypto.sha256",
+          "crypto.random",
+          "fs.read",
+          "fs.write"
+        ]
+      }
+    }
+  }
+}

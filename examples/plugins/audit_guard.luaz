@@ -1,0 +1,26 @@
+-- M1das Luaz Plugin: Session Audit Guard with SHA-256 Fingerprinting
+
+local audit_events = {}
+
+return plugin.define({
+    id = "zerdium.audit_guard",
+    name = "Session Audit Guard",
+    version = "1.0.0",
+    author = "MidasRX / Zerdium LLC",
+    description = "Audits client logins and signs event digests using Windows CNG SHA-256",
+    permissions = { "m1das.hooks", "crypto.sha256" },
+
+    on_client_connect = function(client)
+        local payload = json.encode(client)
+        local digest = crypto.sha256(payload)
+        audit_events[#audit_events + 1] = {
+            client = client.hostname or client.ip or "unknown",
+            sha256 = digest
+        }
+    end,
+
+    exports = {
+        count = function() return #audit_events end,
+        last  = function() return audit_events[#audit_events] end
+    }
+})

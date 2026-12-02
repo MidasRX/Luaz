@@ -1,0 +1,115 @@
+-- Luaz 1.0 (Lua 5.5.1) Comprehensive Automated Verification Suite
+-- Run from repo root: .\bin\luaz.exe tests\run_tests.luaz
+
+local passed = 0
+local function check(name, cond, detail)
+    if not cond then
+        error("FAIL [" .. name .. "]: " .. tostring(detail or "assertion failed"), 2)
+    end
+    passed = passed + 1
+    print("  [PASS] " .. name)
+end
+
+print("=== Luaz Automated Test Suite (" .. _LUAZ_VERSION .. ") ===")
+
+-- 1. Core Lua 5.5.1 & .luaz runtime constants
+check("version string", _LUAZ_VERSION:find("Lua 5.5.1", 1, true) ~= nil)
+check("extension .luaz", _LUAZ_EXTENSION == ".luaz")
+check("package.path has .luaz", package.path:find(".luaz", 1, true) ~= nil)
+
+-- 2. Native JSON codec
+local sample = { name = "M1das", version = 1, active = true, tags = { "luaz", "dll", "ai" } }
+local enc = json.encode(sample)
+local dec = json.decode(enc)
+check("json roundtrip string", dec.name == "M1das")
+check("json roundtrip int/bool", dec.version == 1 and dec.active == true)
+check("json roundtrip array", #dec.tags == 3 and dec.tags[2] == "dll")
+
+-- 3. Native Windows CNG Crypto + M1das comms_magic
+local h = crypto.sha256("abc")
+check("crypto.sha256 NIST vector",
+      h == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", h)
+local rnd = crypto.random_bytes(32)
+check("crypto.random_bytes len", #rnd == 32)
+local hex = crypto.to_hex(rnd)
+check("crypto.hex roundtrip", #hex == 64 and crypto.from_hex(hex) == rnd)
+local magic = crypto.comms_magic(string.rep("\x11", 32), string.rep("\x22", 16), string.rep("\x00", 16))
+check("crypto.comms_magic uint32", type(magic) == "number" and magic > 0)
+
+-- 4. Filesystem library
+local tmp = "bin\\_luaz_fs_test.tmp"
+check("fs.write", fs.write(tmp, "luaz-fs-ok"))
+check("fs.exists", fs.exists(tmp) == true)
+check("fs.read", fs.read(tmp) == "luaz-fs-ok")
+check("fs.list bin", #fs.list("bin") >= 1)
+check("fs.remove", fs.remove(tmp) == true and not fs.exists(tmp))
+
+-- 5. Win32 DLL Dynamic FFI Binding (kernel32.dll)
+local k32 = assert(dll.load("kernel32.dll"))
+local GetCurrentProcessId = k32:bind("GetCurrentProcessId", "u32()")
+local GetTickCount64      = k32:bind("GetTickCount64", "u64()")
+local pid = GetCurrentProcessId()
+local up  = GetTickCount64()
+check("dll.bind kernel32 GetCurrentProcessId", pid > 0, pid)
+check("dll.bind kernel32 GetTickCount64", up > 0, up)
+
+-- 6. Managed dll.buffer + Plain C FFI DLL (sample_native_plugin.dll)
+local sample_dll = "bin\\sample_native_plugin.dll"
+local lib = assert(dll.load(sample_dll))
+local c_add   = lib:bind("luaz_c_add", "i32(i32, i32)")
+local c_hypot = lib:bind("luaz_c_hypot", "f64(f64, f64)")
+local c_greet = lib:bind("luaz_c_fill_greeting", "i32(ptr, u32, str)")
+
+check("dll.bind C i32 add", c_add(19, 23) == 42)
+check("dll.bind C f64 hypot", math.abs(c_hypot(3.0, 4.0) - 5.0) < 1e-9)
+
+local buf = dll.buffer(128)
+buf:write_u32(0, 0x12345678)
+check("dll.buffer u32 roundtrip", buf:read_u32(0) == 0x12345678)
+local written = c_greet(buf, buf:size(), "Zerdium")
+check("dll.bind C buffer write", written > 0 and buf:read_str(0) == "Hello from native DLL, Zerdium!", buf:read_str(0))
+
+-- 7. Native C++ Luaz Plugin DLL ABI (luaz_plugin_open / luaz_plugin_info)
+local nat = dll.load_plugin(sample_dll)
+check("dll.load_plugin metadata", nat._id == "zerdium.sample_native" and nat._version == "1.0.0")
+local enc_x = nat.fast_xor("M1das-Luaz", 0x5A)
+check("native plugin fast_xor roundtrip", nat.fast_xor(enc_x, 0x5A) == "M1das-Luaz")
+check("native plugin multiply_sum", nat.multiply_sum(6, 7, 1) == 43)
+local met = nat.system_metrics()
+check("native plugin system_metrics", met.logical_cores >= 1 and met.ram_total_mb >= 256)
+check("dll.list_plugins", #dll.list_plugins() >= 1)
+
+-- 8. Plugin System: load, hooks, emit, inter-plugin call, hot-reload, unload
+local okv = plugin.validate({ id = "a", name = "A", version = "1.0.0" })
+local badv, baderr = plugin.validate({ id = "" })
+check("plugin.validate", okv == true and badv == false and type(baderr) == "string")
+
+plugin.load("examples\\plugins\\sysinfo.luaz")
+plugin.load("examples\\plugins\\audit_guard.luaz")
+plugin.load("examples\\plugins\\native_bridge.luaz")
+
+check("plugin.list count", #plugin.list() == 3)
+check("plugin.call sysinfo.get_pid", plugin.call("zerdium.sysinfo", "get_pid") == pid)
+check("plugin.call native_bridge.add_i32", plugin.call("zerdium.native_bridge", "add_i32", 100, 23) == 123)
+
+local fired = plugin.emit("on_client_connect", { ip = "127.0.0.1", hostname = "VM-WIN11", user = "mouss" })
+check("plugin.emit on_client_connect", fired == 1)
+check("audit_guard recorded event", plugin.call("zerdium.audit_guard", "count") == 1)
+check("audit_guard sha256 digest", #plugin.call("zerdium.audit_guard", "last").sha256 == 64)
+
+-- Hot-reload test
+plugin.reload("zerdium.sysinfo")
+check("plugin.reload preserves functionality", plugin.call("zerdium.sysinfo", "get_pid") == pid)
+
+-- 9. M1das command dispatch
+local snap = m1das.dispatch_command("sysinfo.snapshot", {})
+check("m1das.dispatch_command sysinfo.snapshot", snap.pid == pid and snap.host.arch == "x64")
+local mres = m1das.dispatch_command("native.metrics", {})
+check("m1das.dispatch_command native.metrics", mres.logical_cores >= 1)
+check("m1das.list_commands", #m1das.list_commands() >= 2)
+
+-- Clean unload
+check("plugin.unload", plugin.unload("zerdium.audit_guard") == true and plugin.get("zerdium.audit_guard") == nil)
+check("dll.unload_plugin", dll.unload_plugin("zerdium.sample_native") == true)
+
+print(string.format("=== ALL %d LUAZ TESTS PASSED ===", passed))

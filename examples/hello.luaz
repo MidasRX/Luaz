@@ -1,0 +1,5 @@
+-- Basic Luaz (.luaz) script demonstrating Lua 5.5.1 + built-in Luaz libraries
+local info = m1das.host_info()
+print("Runtime: " .. _LUAZ_VERSION)
+print("Host JSON: " .. json.encode(info))
+print("SHA-256('Luaz'): " .. crypto.sha256("Luaz"))

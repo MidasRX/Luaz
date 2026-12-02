@@ -1,0 +1,30 @@
+-- M1das Luaz Plugin: Live System Info via Direct Win32 DLL Binding (kernel32.dll)
+
+local k32 = assert(dll.load("kernel32.dll"))
+local GetCurrentProcessId = k32:bind("GetCurrentProcessId", "u32()")
+local GetTickCount64      = k32:bind("GetTickCount64", "u64()")
+
+return plugin.define({
+    id = "zerdium.sysinfo",
+    name = "System Info (Win32 DLL)",
+    version = "1.0.0",
+    author = "MidasRX / Zerdium LLC",
+    description = "Collects host PID, uptime, and runtime metadata via kernel32.dll bindings",
+    permissions = { "dll.load", "m1das.commands", "m1das.log" },
+
+    on_load = function(self)
+        m1das.register_command("sysinfo.snapshot", function()
+            return {
+                plugin = self.id,
+                pid = GetCurrentProcessId(),
+                uptime_ms = GetTickCount64(),
+                host = m1das.host_info()
+            }
+        end, "Return host PID, uptime, and runtime summary")
+    end,
+
+    exports = {
+        get_pid = function() return GetCurrentProcessId() end,
+        get_uptime_ms = function() return GetTickCount64() end
+    }
+})

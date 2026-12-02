@@ -1,0 +1,93 @@
+================================================================================
+LUAZ PUBLIC & ZERDIUM EXCLUSIVE COMMERCIAL LICENSE (ZEC-1.0)
+================================================================================
+
+Copyright (c) 2026 MidasRX / Zerdium LLC. All rights reserved.
+
+This license governs the use, modification, distribution, and commercialization
+of Luaz — the custom Lua 5.5.1-based scripting runtime, `.luaz` plugin engine,
+native DLL integration layer, M1das remote access bindings, SDK headers, type
+definitions, and documentation ("Luaz" or the "Software").
+
+--------------------------------------------------------------------------------
+1. PERMITTED NON-COMMERCIAL & OPEN USAGE
+--------------------------------------------------------------------------------
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this Software and associated documentation files, to use, study, copy, modify,
+merge, publish, and distribute the Software, and to author `.luaz` scripts or
+native DLL plugins for it, STRICTLY for:
+
+  (a) Personal, hobbyist, or internal non-commercial use;
+  (b) Educational, academic, and security/systems research use;
+  (c) Non-commercial open-source projects distributed free of charge;
+  (d) Developing, testing, and publishing plugins, integrations, or extensions
+      intended for Zerdium / M1das platforms.
+
+--------------------------------------------------------------------------------
+2. EXCLUSIVE COMMERCIALIZATION ON ZERDIUM
+--------------------------------------------------------------------------------
+Commercial use, monetization, sale, paid licensing, commercial redistribution,
+SaaS/hosted commercial offerings, or integration into any commercial product or
+paid service is PERMITTED EXCLUSIVELY ON AND THROUGH ZERDIUM (Zerdium LLC /
+MidasRX official platforms, products, and authorized Zerdium marketplaces).
+
+--------------------------------------------------------------------------------
+3. PROHIBITION ON THIRD-PARTY COMMERCIAL PROJECTS
+--------------------------------------------------------------------------------
+WITHOUT PRIOR EXPLICIT WRITTEN COMMERCIAL AUTHORIZATION FROM ZERDIUM LLC /
+MIDASRX, YOU ARE STRICTLY PROHIBITED FROM:
+
+  (a) Embedding, bundling, linking, or using Luaz (in source or compiled form)
+      inside any commercial software, proprietary product, paid tool, commercial
+      SaaS, or revenue-generating service outside of Zerdium;
+  (b) Selling, reselling, sublicensing, or commercially distributing Luaz or
+      derivative runtimes based on Luaz outside of Zerdium;
+  (c) Removing, altering, or obscuring this License, copyright notices, or the
+      Zerdium commercial exclusivity terms in any redistribution.
+
+To request a separate commercial license or partnership, contact Zerdium LLC /
+MidasRX via https://github.com/MidasRX/Luaz.
+
+--------------------------------------------------------------------------------
+4. ATTRIBUTION & REDISTRIBUTION CONDITIONS
+--------------------------------------------------------------------------------
+Any permitted redistribution of Luaz in source or binary form MUST include:
+  - A verbatim copy of this LICENSE file;
+  - Clear notice of any modifications made to the Software.
+
+--------------------------------------------------------------------------------
+5. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+--------------------------------------------------------------------------------
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL MIDASRX,
+ZERDIUM LLC, OR THE CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
+OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+6. THIRD-PARTY UPSTREAM NOTICE — LUA 5.5.1 (MIT LICENSE)
+--------------------------------------------------------------------------------
+The core virtual machine in `lua-core/` incorporates official Lua 5.5.1, which
+remains licensed under the MIT License:
+
+  Copyright (C) 1994-2026 Lua.org, PUC-Rio.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

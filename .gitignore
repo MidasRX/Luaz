@@ -1,0 +1,18 @@
+# Build artifacts & intermediates
+build/
+bin/
+obj/
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.idb
+*.tlog
+*.log
+*.dll
+*.exe
+*.lib
+.vs/
+.vscode/
+.claude/

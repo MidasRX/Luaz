@@ -1,0 +1,27 @@
+-- M1das Luaz Plugin: Native C++ DLL Bridge (luaz_plugin_open + dll.bind)
+
+local native_path = arg and arg[1] or "bin\\sample_native_plugin.dll"
+local native = dll.load_plugin(native_path)
+local rawlib = assert(dll.load(native_path))
+local c_add  = rawlib:bind("luaz_c_add", "i32(i32, i32)")
+
+return plugin.define({
+    id = "zerdium.native_bridge",
+    name = "Native DLL Bridge",
+    version = "1.0.0",
+    author = "MidasRX / Zerdium LLC",
+    description = "Bridges native C++ DLL functions directly into M1das remote commands",
+    permissions = { "dll.load_plugin", "dll.load", "m1das.commands" },
+
+    on_load = function(self)
+        m1das.register_command("native.metrics", function()
+            return native.system_metrics()
+        end, "Query native C++ system memory & core metrics")
+    end,
+
+    exports = {
+        xor_bytes = function(s, k) return native.fast_xor(s, k) end,
+        add_i32   = function(a, b) return c_add(a, b) end,
+        metrics   = function() return native.system_metrics() end
+    }
+})
