@@ -134,6 +134,26 @@ check("m1das.list_commands includes ui.messagebox options",
       found_mb ~= nil and found_mb.category == "User Interface" and #found_mb.options == 5
       and found_mb.options[3].type == "select" and found_mb.options[5].type == "checkbox")
 
+-- 10. Full FFI dll.struct (Win32 SYSTEMTIME via kernel32 GetSystemTime) & Theme Engine (.ztheme / ZTHM)
+local SYSTEMTIME = dll.struct({
+    { "wYear", "u16" }, { "wMonth", "u16" }, { "wDayOfWeek", "u16" }, { "wDay", "u16" },
+    { "wHour", "u16" }, { "wMinute", "u16" }, { "wSecond", "u16" }, { "wMilliseconds", "u16" }
+})
+check("dll.struct sizeof SYSTEMTIME", SYSTEMTIME:sizeof() == 16 and SYSTEMTIME:offsetof("wDay") == 6)
+local st = SYSTEMTIME:new({ wYear = 2000 })
+check("dll.struct field read/write", st.wYear == 2000)
+local GetSystemTime = k32:bind("GetSystemTime", "void(ptr)")
+GetSystemTime(st)
+check("dll.struct populated by Win32 GetSystemTime", st.wYear >= 2024 and st.wMonth >= 1 and st.wMonth <= 12)
+
+local th = theme.load("examples\\themes\\emerald_cyber.ztheme")
+check("theme.load emerald_cyber", th.id == "zerdium.emerald_cyber" and th.colors.primary == "#34D399")
+local packed_th = "bin\\_test_theme.ztheme"
+check("theme.pack ZTHM binary", theme.pack("examples\\themes\\emerald_cyber.ztheme", packed_th) == true)
+local th2 = theme.load(packed_th)
+check("theme.load ZTHM binary roundtrip", th2.name == "Emerald Cyber" and th2.colors.background == "#0A1210")
+fs.remove(packed_th)
+
 -- Clean unload
 check("plugin.unload", plugin.unload("zerdium.audit_guard") == true and plugin.get("zerdium.audit_guard") == nil)
 check("dll.unload_plugin", dll.unload_plugin("zerdium.sample_native") == true)

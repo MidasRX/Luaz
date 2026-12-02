@@ -14,16 +14,21 @@
 
 static void print_usage(void) {
     printf(
-        "%s — Zerdium / M1das Custom Scripting Runtime\n"
+        "%s — Zerdium Custom Scripting Runtime\n"
         "License: ZEC-1.0 (Free non-commercial; commercial use exclusively on Zerdium)\n\n"
         "Usage:\n"
-        "  luaz <script.luaz> [args...]        Run a .luaz script\n"
-        "  luaz -e \"<code>\"                    Execute inline Luaz snippet\n"
-        "  luaz --check <file.luaz>            Validate syntax without executing\n"
-        "  luaz --describe-api                 Print full JSON API catalog (AI-friendly)\n"
-        "  luaz --new-plugin <id> [out.luaz]   Scaffold a M1das .luaz plugin template\n"
-        "  luaz --version                      Show Luaz & Lua base version\n"
-        "  luaz                                Start interactive REPL\n",
+        "  luaz <script.luaz> [args...]                Run a .luaz script\n"
+        "  luaz -e \"<code>\"                            Execute inline Luaz snippet\n"
+        "  luaz --check <file.luaz>                    Validate syntax without executing\n"
+        "  luaz --pack <in.luaz> <out.lzpkg> [dll]     Compile .luaz into .lzpkg binary package\n"
+        "  luaz --inspect <file.lzpkg>                 Verify SHA-256 and print .lzpkg manifest JSON\n"
+        "  luaz --run-pkg <file.lzpkg>                 Load and execute a compiled .lzpkg package\n"
+        "  luaz --check-theme <file.ztheme>            Validate a .ztheme theme file\n"
+        "  luaz --pack-theme <in.ztheme> <out.ztheme>  Compile .ztheme into binary ZTHM v1\n"
+        "  luaz --describe-api                         Print full JSON API catalog (AI-friendly)\n"
+        "  luaz --new-plugin <id> [out.luaz]           Scaffold a .luaz plugin template\n"
+        "  luaz --version                              Show Luaz & Lua base version\n"
+        "  luaz                                        Start interactive REPL\n",
         luaz_version()
     );
 }
@@ -143,6 +148,28 @@ int main(int argc, char **argv) {
             }
             return scaffold_plugin(argv[2], argc >= 4 ? argv[3] : NULL);
         }
+        if (strcmp(argv[1], "--pack") == 0) {
+            if (argc < 4) {
+                fprintf(stderr, "Usage: luaz --pack <in.luaz> <out.lzpkg> [optional.dll]\n");
+                return 1;
+            }
+            char err[512] = { 0 };
+            int st = luaz_pack_plugin(argv[2], argv[3], argc >= 5 ? argv[4] : NULL, err, sizeof(err));
+            if (st != LUA_OK) { fprintf(stderr, "pack error: %s\n", err); return 1; }
+            printf("Packed %s -> %s\n", argv[2], argv[3]);
+            return 0;
+        }
+        if (strcmp(argv[1], "--inspect") == 0) {
+            if (argc < 3) {
+                fprintf(stderr, "Usage: luaz --inspect <file.lzpkg>\n");
+                return 1;
+            }
+            char man[16384] = { 0 }, err[512] = { 0 };
+            int st = luaz_inspect_package(argv[2], man, sizeof(man), err, sizeof(err));
+            if (st != LUA_OK) { fprintf(stderr, "inspect error: %s\n", err); return 1; }
+            printf("%s\n", man);
+            return 0;
+        }
     }
 
     lua_State *L = luaz_newstate();
@@ -155,6 +182,50 @@ int main(int argc, char **argv) {
     int rc = 0;
     if (argc < 2) {
         rc = run_repl(L);
+    } else if (strcmp(argv[1], "--run-pkg") == 0) {
+        if (argc < 3) {
+            fprintf(stderr, "Usage: luaz --run-pkg <file.lzpkg>\n");
+            rc = 1;
+        } else {
+            push_args(L, argc, argv, 2);
+            if (luaz_load_package(L, argv[2]) != LUA_OK) {
+                fprintf(stderr, "luaz pkg error: %s\n", lua_tostring(L, -1));
+                rc = 1;
+            }
+        }
+    } else if (strcmp(argv[1], "--check-theme") == 0) {
+        if (argc < 3) {
+            fprintf(stderr, "Usage: luaz --check-theme <file.ztheme>\n");
+            rc = 1;
+        } else {
+            lua_getglobal(L, "theme");
+            lua_getfield(L, -1, "load");
+            lua_pushstring(L, argv[2]);
+            if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
+                fprintf(stderr, "THEME ERROR: %s\n", lua_tostring(L, -1));
+                rc = 1;
+            } else {
+                lua_getfield(L, -1, "name");
+                lua_getfield(L, -2, "mode");
+                printf("OK THEME: %s (%s)\n", lua_tostring(L, -2), lua_tostring(L, -1));
+            }
+        }
+    } else if (strcmp(argv[1], "--pack-theme") == 0) {
+        if (argc < 4) {
+            fprintf(stderr, "Usage: luaz --pack-theme <in.ztheme> <out.ztheme>\n");
+            rc = 1;
+        } else {
+            lua_getglobal(L, "theme");
+            lua_getfield(L, -1, "pack");
+            lua_pushstring(L, argv[2]);
+            lua_pushstring(L, argv[3]);
+            if (lua_pcall(L, 2, 1, 0) != LUA_OK) {
+                fprintf(stderr, "THEME PACK ERROR: %s\n", lua_tostring(L, -1));
+                rc = 1;
+            } else {
+                printf("Packed ZTHM theme: %s -> %s\n", argv[2], argv[3]);
+            }
+        }
     } else if (strcmp(argv[1], "--check") == 0) {
         if (argc < 3) {
             fprintf(stderr, "Usage: luaz --check <file.luaz>\n");

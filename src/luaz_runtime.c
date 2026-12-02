@@ -88,6 +88,10 @@ LUAZ_API void luaz_openlibs_ex(lua_State *L, uint32_t caps) {
         luaL_requiref(L, "m1das", luaopen_luaz_m1das, 1);
         lua_pop(L, 1);
     }
+    if (caps & LUAZ_CAP_THEME) {
+        luaL_requiref(L, "theme", luaopen_luaz_theme, 1);
+        lua_pop(L, 1);
+    }
 }
 
 LUAZ_API void luaz_openlibs(lua_State *L) {

@@ -41,6 +41,7 @@ extern "C" {
 #define LUAZ_CAP_JSON         (1u << 3)
 #define LUAZ_CAP_CRYPTO       (1u << 4)
 #define LUAZ_CAP_FS           (1u << 5)
+#define LUAZ_CAP_THEME        (1u << 6)
 
 /*
 ** Host callback table supplied by a Zerdium C/C++ host application
@@ -91,7 +92,15 @@ LUAZ_API int        luaz_check_syntax(lua_State *L, const char *path, char *err_
 LUAZ_API int        luaz_load_plugin_file(lua_State *L, const char *path);
 LUAZ_API int        luaz_load_plugins_dir(lua_State *L, const char *dir_path);
 
-/* Dispatch M1das host events into all loaded `.luaz` plugins */
+/* Custom compiled plugin package format (.lzpkg / LZPK v1) */
+LUAZ_API int        luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
+                                     const char *opt_dll_path, char *err_buf, size_t err_cap);
+LUAZ_API int        luaz_inspect_package(const char *lzpkg_path, char *manifest_out, size_t manifest_cap,
+                                         char *err_buf, size_t err_cap);
+LUAZ_API int        luaz_load_package(lua_State *L, const char *lzpkg_path);
+LUAZ_API int        luaz_load_package_bytes(lua_State *L, const uint8_t *raw, size_t fsz, const char *chunk_name);
+
+/* Dispatch host events into all loaded `.luaz` plugins */
 LUAZ_API int        luaz_emit_event(lua_State *L, const char *event_name, const char *json_payload);
 LUAZ_API int        luaz_dispatch_command(lua_State *L, const char *cmd_name,
                                           const char *json_args, char *out_buf, size_t out_cap);
@@ -107,6 +116,7 @@ LUAZ_API int luaopen_luaz_m1das(lua_State *L);
 LUAZ_API int luaopen_luaz_json(lua_State *L);
 LUAZ_API int luaopen_luaz_crypto(lua_State *L);
 LUAZ_API int luaopen_luaz_fs(lua_State *L);
+LUAZ_API int luaopen_luaz_theme(lua_State *L);
 
 #ifdef __cplusplus
 }

@@ -1,0 +1,31 @@
+{
+  "id": "zerdium.obsidian",
+  "name": "Zerdium Obsidian",
+  "version": "1.0.0",
+  "author": "MidasRX / Zerdium LLC",
+  "mode": "dark",
+  "colors": {
+    "background": "#0E1015",
+    "surface": "#161922",
+    "surface_container": "#1D212D",
+    "surface_high": "#252B3B",
+    "primary": "#8AB4F8",
+    "on_primary": "#0C2348",
+    "primary_container": "#1E3A5F",
+    "secondary": "#7CE0C3",
+    "accent": "#A78BFA",
+    "text": "#E8ECF5",
+    "text_muted": "#9AA4BA",
+    "border": "#2E3547",
+    "success": "#5DD39E",
+    "warning": "#F4B860",
+    "error": "#F28B82"
+  },
+  "metrics": {
+    "card_radius": 18,
+    "button_radius": 12,
+    "input_radius": 10,
+    "font_scale": 1.0,
+    "animation_speed": 1.0
+  }
+}

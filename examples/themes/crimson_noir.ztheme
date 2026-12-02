@@ -1,0 +1,31 @@
+{
+  "id": "zerdium.crimson_noir",
+  "name": "Crimson Noir",
+  "version": "1.0.0",
+  "author": "MidasRX / Zerdium LLC",
+  "mode": "dark",
+  "colors": {
+    "background": "#120D10",
+    "surface": "#1C1419",
+    "surface_container": "#261B22",
+    "surface_high": "#33232D",
+    "primary": "#F43F5E",
+    "on_primary": "#2D060E",
+    "primary_container": "#5C1324",
+    "secondary": "#FB7185",
+    "accent": "#FDA4AF",
+    "text": "#F8EAEE",
+    "text_muted": "#B695A0",
+    "border": "#422C38",
+    "success": "#4ADE80",
+    "warning": "#F59E0B",
+    "error": "#EF4444"
+  },
+  "metrics": {
+    "card_radius": 18,
+    "button_radius": 12,
+    "input_radius": 10,
+    "font_scale": 1.0,
+    "animation_speed": 1.0
+  }
+}
