@@ -56,7 +56,7 @@ static const char *const LUAZ_API_JSON =
 "      \"random_bytes(count)\": \"Generate cryptographically secure random bytes\",\n"
 "      \"to_hex(bytes)\": \"Encode binary string to lowercase hex\",\n"
 "      \"from_hex(hex_str)\": \"Decode hex string to binary string\",\n"
-"      \"comms_magic(key32, cnonce16, snonce16)\": \"Compute exact M1das Fleet PSK prelude magic uint32\"\n"
+"      \"fnv1a32(bytes, seed?)\": \"Compute standard 32-bit FNV-1a hash with optional custom seed\"\n"
 "    },\n"
 "    \"fs\": {\n"
 "      \"read(path)\": \"Read entire file as string (or nil, err)\",\n"

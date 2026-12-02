@@ -2,7 +2,7 @@
 ** Luaz Public Embedding API (powered by Lua 5.5.1)
 ** Copyright (c) 2026 MidasRX / Zerdium LLC (ZEC-1.0 License)
 **
-** Embed inside M1das_x64.exe or any Zerdium C/C++ host application.
+** Embed inside any Zerdium C/C++ host application.
 */
 
 #ifndef LUAZ_H
@@ -43,8 +43,8 @@ extern "C" {
 #define LUAZ_CAP_FS           (1u << 5)
 
 /*
-** Host callback table supplied by M1das_x64.exe (or any Zerdium host)
-** so `.luaz` plugins can interact directly with live remote sessions.
+** Host callback table supplied by a Zerdium C/C++ host application
+** so `.luaz` plugins can interact directly with live sessions.
 */
 typedef struct LuazHostClientInfo {
     uint64_t    id;
@@ -80,7 +80,7 @@ LUAZ_API void       luaz_close(lua_State *L);
 LUAZ_API void       luaz_openlibs(lua_State *L);
 LUAZ_API void       luaz_openlibs_ex(lua_State *L, uint32_t caps);
 
-/* Host integration (for M1das_x64.exe) */
+/* Host integration */
 LUAZ_API void       luaz_set_host_api(lua_State *L, const LuazHostApi *api);
 LUAZ_API const LuazHostApi *luaz_get_host_api(lua_State *L);
 

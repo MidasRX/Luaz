@@ -11,10 +11,10 @@
 - **Native Win64 DLL Integration (`dll.*`)**:
   - **Dynamic x64 FFI (`dll.load` + `dll.bind`)**: Call Win32 (`kernel32.dll`, `user32.dll`, etc.) or plain C exports directly from `.luaz` with typed signatures (`void`, `bool`, `i32`, `u32`, `i64`, `u64`, `f64`, `ptr`, `str`, `wstr`) and GC-managed bounds-checked `dll.buffer()` memory.
   - **Native C/C++ Plugin DLL ABI (`dll.load_plugin`)**: Write high-performance C/C++ DLL plugins using [`include/luaz_plugin_abi.h`](include/luaz_plugin_abi.h) (`luaz_plugin_open` / `luaz_plugin_info` / `luaz_plugin_close`) sharing the live `luaz.dll` VM.
-- **Built-In M1das & System Standard Libraries**:
-  - `m1das` — Host bridge for `M1das_x64.exe` (`register_command`, `dispatch_command`, `clients`, `send_packet`, `exec`, `log`, `host_info`).
+- **Built-In Host & System Standard Libraries**:
+  - `m1das` — Host bridge API (`register_command`, `dispatch_command`, `clients`, `send_packet`, `exec`, `log`, `host_info`) with selectable UI options.
   - `json` — Native RFC 8259 `json.encode` / `json.decode`.
-  - `crypto` — Windows CNG/BCrypt `sha256`, `random_bytes`, `to_hex`, `from_hex`, and `comms_magic` (matching M1das Fleet PSK).
+  - `crypto` — Windows CNG/BCrypt `sha256`, `random_bytes`, `to_hex`, `from_hex`, and `fnv1a32`.
   - `fs` — File and directory I/O (`read`, `write`, `exists`, `is_dir`, `mkdir`, `list`, `remove`).
 - **Built for AI Coding Agents**:
   - [`llms.txt`](llms.txt) + [`docs/AI_DEV_GUIDE.md`](docs/AI_DEV_GUIDE.md)
@@ -30,13 +30,13 @@
 # 1. Build luaz.dll, luaz.lib, luaz_static.lib, luaz.exe, luazc.exe, and sample_native_plugin.dll
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 
-# 2. Run the full 39-check automated test suite
+# 2. Run the full automated test suite
 .\bin\luaz.exe tests\run_tests.luaz
 
 # 3. Run an example .luaz script
 .\bin\luaz.exe examples\hello.luaz
 
-# 4. Scaffold and syntax-check a new M1das plugin
+# 4. Scaffold and syntax-check a new plugin
 .\bin\luaz.exe --new-plugin zerdium.my_tool my_tool.luaz
 .\bin\luaz.exe --check my_tool.luaz
 
@@ -62,7 +62,7 @@ return plugin.define({
     on_load = function(self)
         m1das.register_command("sysinfo.pid", function()
             return { pid = GetCurrentProcessId(), host = m1das.host_info() }
-        end, "Return controller PID and host metadata")
+        end, "Return host PID and runtime metadata")
     end
 })
 ```
@@ -74,12 +74,12 @@ return plugin.define({
 | Path | Description |
 | :--- | :--- |
 | `lua-core/` | Official Lua 5.5.1 C virtual machine source |
-| `include/luaz.h` | Public C/C++ embedding API for `M1das_x64.exe` |
+| `include/luaz.h` | Public C/C++ embedding API |
 | `include/luaz_plugin_abi.h` | Stable C ABI v1 header for native C/C++ DLL plugins |
 | `src/` | Luaz runtime, `plugin`, `dll`, `m1das`, `json`, `crypto`, `fs`, CLI, API metadata |
 | `types/luaz.d.lua` | Complete EmmyLua / LuaLS type annotations |
 | `schemas/plugin.schema.json` | JSON Schema for plugin manifests |
-| `examples/` | Sample `.luaz` scripts, M1das plugins, and C++ `sample_native_plugin.cpp` |
+| `examples/` | Sample `.luaz` scripts, plugins (`web_opener`, `messagebox`, `sysinfo`), and C++ `sample_native_plugin.cpp` |
 | `tests/run_tests.luaz` | End-to-end automated verification suite |
 | `docs/` | Full documentation set |
 
@@ -90,7 +90,7 @@ return plugin.define({
 - [Getting Started & CLI Reference](docs/GETTING_STARTED.md)
 - [Plugin System & Hot-Reload API](docs/PLUGIN_API.md)
 - [Native Win64 DLL Integration & C++ Plugin Authoring](docs/DLL_INTEGRATION.md)
-- [Embedding Luaz in M1das (`M1das_x64.exe`)](docs/EMBEDDING_M1DAS.md)
+- [Embedding Luaz in a C/C++ Host](docs/EMBEDDING_M1DAS.md)
 - [AI Coding Agent Development Guide](docs/AI_DEV_GUIDE.md)
 - [AI Single-File Context (`llms.txt`)](llms.txt)
 

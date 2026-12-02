@@ -105,19 +105,14 @@ static int l_crypto_random_bytes(lua_State *L) {
     return 1;
 }
 
-static int l_crypto_comms_magic(lua_State *L) {
-    /* Exact M1das Fleet PSK prelude magic: FNV-1a seeded with 0x4D314453 ("M1DS") */
-    size_t klen = 0, clen = 0, slen = 0;
-    const uint8_t *key = (const uint8_t *)luaL_checklstring(L, 1, &klen);
-    const uint8_t *cn  = (const uint8_t *)luaL_checklstring(L, 2, &clen);
-    const uint8_t *sn  = (const uint8_t *)luaL_checklstring(L, 3, &slen);
-    if (klen != 32 || clen != 16 || slen != 16) {
-        return luaL_error(L, "crypto.comms_magic expects (key[32], clientNonce[16], serverNonce[16])");
+static int l_crypto_fnv1a32(lua_State *L) {
+    size_t len = 0;
+    const uint8_t *data = (const uint8_t *)luaL_checklstring(L, 1, &len);
+    uint32_t h = (uint32_t)luaL_optinteger(L, 2, 0x811C9DC5u);
+    for (size_t i = 0; i < len; ++i) {
+        h ^= data[i];
+        h *= 16777619u;
     }
-    uint32_t h = 0x4D314453u;
-    for (size_t i = 0; i < 32; ++i) { h ^= key[i]; h *= 16777619u; }
-    for (size_t i = 0; i < 16; ++i) { h ^= cn[i];  h *= 16777619u; }
-    for (size_t i = 0; i < 16; ++i) { h ^= sn[i];  h *= 16777619u; }
     lua_pushinteger(L, (lua_Integer)h);
     return 1;
 }
@@ -127,7 +122,7 @@ static const luaL_Reg crypto_funcs[] = {
     { "random_bytes", l_crypto_random_bytes },
     { "to_hex",       l_crypto_to_hex       },
     { "from_hex",     l_crypto_from_hex     },
-    { "comms_magic",  l_crypto_comms_magic  },
+    { "fnv1a32",      l_crypto_fnv1a32      },
     { NULL, NULL }
 };
 

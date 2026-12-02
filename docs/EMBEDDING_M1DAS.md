@@ -1,9 +1,9 @@
-# Embedding Luaz inside M1das (`M1das_x64.exe`)
+# Embedding Luaz in a C/C++ Host Application
 
 Luaz ships with [`include/luaz.h`](../include/luaz.h) and both static (`bin/luaz_static.lib`) and shared (`bin/luaz.dll` + `bin/luaz.lib`) build targets.
 
 - **Use `luaz.dll` + `luaz.lib`** when your host needs to load native C/C++ Luaz Plugin DLLs (`dll.load_plugin`), because plugins must share the single `luaz.dll` VM instance.
-- **Use `luaz_static.lib`** when building a strict single-file executable (such as standalone `M1das_x64.exe`) running `.luaz` plugins and `dll.bind` FFI calls without external runtime DLLs.
+- **Use `luaz_static.lib`** when building a strict single-file executable running `.luaz` plugins and `dll.bind` FFI calls without external runtime DLLs.
 
 ---
 
@@ -14,18 +14,18 @@ Luaz ships with [`include/luaz.h`](../include/luaz.h) and both static (`bin/luaz
 #include <stdio.h>
 
 static void OnLuazLog(void *ud, const char *level, const char *msg) {
-    // Route directly to M1das CLog::Write(...)
-    printf("[M1das:%s] %s\n", level, msg);
+    // Route directly to your host application logger
+    printf("[Host:%s] %s\n", level, msg);
 }
 
 static size_t OnListClients(void *ud, LuazHostClientInfo *out, size_t max_count) {
-    // Fill out[0..n-1] from CMainWnd / CKernelSrv active client list
+    // Populate out[0..n-1] from your host's active sessions
     return 0;
 }
 
 static int OnSendPacket(void *ud, uint64_t client_id, uint32_t event_id,
                         const uint8_t *data, size_t len) {
-    // Forward packet through CClient::Send(...)
+    // Forward packet through your host transport
     return 0;
 }
 

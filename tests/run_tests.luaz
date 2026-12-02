@@ -33,8 +33,8 @@ local rnd = crypto.random_bytes(32)
 check("crypto.random_bytes len", #rnd == 32)
 local hex = crypto.to_hex(rnd)
 check("crypto.hex roundtrip", #hex == 64 and crypto.from_hex(hex) == rnd)
-local magic = crypto.comms_magic(string.rep("\x11", 32), string.rep("\x22", 16), string.rep("\x00", 16))
-check("crypto.comms_magic uint32", type(magic) == "number" and magic > 0)
+local fnv = crypto.fnv1a32("Luaz")
+check("crypto.fnv1a32 uint32", type(fnv) == "number" and fnv > 0)
 
 -- 4. Filesystem library
 local tmp = "bin\\_luaz_fs_test.tmp"

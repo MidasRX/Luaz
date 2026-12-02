@@ -20,7 +20,7 @@
 - `dll`: `load(path)`, `bind(lib, fn, sig)`, `load_plugin(path)`, `unload_plugin(id)`, `list_plugins()`, `buffer(size_or_str)`, `last_error()`
 - `m1das`: `version`, `log(lvl, msg)`, `clients()`, `register_command(name, fn, spec_or_desc?)` (supports `{label, category, description, options=[{key,label,type,default,choices}]}`), `list_commands()`, `dispatch_command(name, args?)`, `send_packet(id, ev, bytes?)`, `exec(id, cmd)`, `host_info()`
 - `json`: `encode(tbl)`, `decode(str)`
-- `crypto`: `sha256(bytes)`, `random_bytes(n)`, `to_hex(bytes)`, `from_hex(hex)`, `comms_magic(key32, cnonce16, snonce16)`
+- `crypto`: `sha256(bytes)`, `random_bytes(n)`, `to_hex(bytes)`, `from_hex(hex)`, `fnv1a32(bytes, seed?)`
 - `fs`: `read(path)`, `write(path, bytes)`, `exists(path)`, `is_dir(path)`, `mkdir(path)`, `remove(path)`, `list(dir)`
 
 ## Canonical `.luaz` Plugin Template
@@ -66,5 +66,5 @@ return plugin.define({
 - `schemas/plugin.schema.json` — Plugin manifest JSON Schema
 - `docs/PLUGIN_API.md` — Plugin lifecycle, hot-reload & hooks
 - `docs/DLL_INTEGRATION.md` — Win64 DLL FFI & native C++ plugin authoring
-- `docs/EMBEDDING_M1DAS.md` — Embedding Luaz inside `M1das_x64.exe`
+- `docs/EMBEDDING_M1DAS.md` — Embedding Luaz in a C/C++ host application
 - `docs/AI_DEV_GUIDE.md` — AI agent coding playbook

@@ -287,11 +287,10 @@ function crypto.to_hex(bytes) end
 ---@param hex string
 ---@return string
 function crypto.from_hex(hex) end
----@param key32 string 32-byte Fleet PSK
----@param client_nonce16 string 16-byte nonce
----@param server_nonce16 string 16-byte nonce
----@return integer uint32_magic
-function crypto.comms_magic(key32, client_nonce16, server_nonce16) end
+---@param bytes string
+---@param seed? integer Optional 32-bit FNV-1a seed
+---@return integer uint32_hash
+function crypto.fnv1a32(bytes, seed) end
 
 ---@class LuazFsEntry
 ---@field name string

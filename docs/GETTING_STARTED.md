@@ -25,7 +25,7 @@ Pass `-Clean` for a full clean rebuild. Outputs placed in `bin/`:
 | `bin/luaz.dll` | Shared Luaz runtime exporting Lua 5.5.1 + Luaz C APIs |
 | `bin/luaz.lib` | Import library for linking `luaz.exe`, host apps, and native C++ plugin DLLs |
 | `bin/luaz.exe` | Standalone CLI & REPL linked against `luaz.dll` |
-| `bin/luaz_static.lib` | Static library for single-file embedding (e.g. `M1das_x64.exe`) |
+| `bin/luaz_static.lib` | Static library for single-file C/C++ host embedding |
 | `bin/luazc.exe` | Luaz bytecode compiler (`luazc -o out.luazc script.luaz`) |
 | `bin/sample_native_plugin.dll` | Reference native C++ plugin DLL |
 
