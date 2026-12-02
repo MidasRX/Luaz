@@ -105,14 +105,6 @@ LUAZ_API int        luaz_emit_event(lua_State *L, const char *event_name, const 
 LUAZ_API int        luaz_dispatch_command(lua_State *L, const char *cmd_name,
                                           const char *json_args, char *out_buf, size_t out_cap);
 
-/* Package (.lzpkg) & Theme (.ztheme) APIs */
-LUAZ_API int        luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
-                                     const char *opt_dll_path, char *err_buf, size_t err_cap);
-LUAZ_API int        luaz_inspect_package(const char *lzpkg_path, char *manifest_out, size_t manifest_cap,
-                                         char *err_buf, size_t err_cap);
-LUAZ_API int        luaz_load_package(lua_State *L, const char *lzpkg_path);
-LUAZ_API int        luaz_load_package_bytes(lua_State *L, const uint8_t *raw, size_t len, const char *chunk_name);
-
 /* Introspection (ideal for AI agents & tooling) */
 LUAZ_API const char *luaz_version(void);
 LUAZ_API const char *luaz_api_metadata_json(void);
@@ -124,7 +116,6 @@ LUAZ_API int luaopen_luaz_m1das(lua_State *L);
 LUAZ_API int luaopen_luaz_json(lua_State *L);
 LUAZ_API int luaopen_luaz_crypto(lua_State *L);
 LUAZ_API int luaopen_luaz_fs(lua_State *L);
-LUAZ_API int luaopen_luaz_theme(lua_State *L);
 LUAZ_API int luaopen_luaz_theme(lua_State *L);
 
 #ifdef __cplusplus
