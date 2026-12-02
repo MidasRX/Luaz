@@ -101,12 +101,38 @@ check("audit_guard sha256 digest", #plugin.call("zerdium.audit_guard", "last").s
 plugin.reload("zerdium.sysinfo")
 check("plugin.reload preserves functionality", plugin.call("zerdium.sysinfo", "get_pid") == pid)
 
--- 9. M1das command dispatch
+-- 9. M1das command dispatch & rich selectable UI options (web_opener + messagebox)
 local snap = m1das.dispatch_command("sysinfo.snapshot", {})
 check("m1das.dispatch_command sysinfo.snapshot", snap.pid == pid and snap.host.arch == "x64")
 local mres = m1das.dispatch_command("native.metrics", {})
 check("m1das.dispatch_command native.metrics", mres.logical_cores >= 1)
-check("m1das.list_commands", #m1das.list_commands() >= 2)
+
+plugin.load("examples\\plugins\\web_opener.luaz")
+plugin.load("examples\\plugins\\messagebox.luaz")
+
+local ok_url = plugin.call("zerdium.web_opener", "validate_url", "https://github.com/MidasRX/Luaz")
+local bad_url, bad_url_err = plugin.call("zerdium.web_opener", "validate_url", "file:///etc/passwd")
+check("web_opener validates https URL", ok_url == "https://github.com/MidasRX/Luaz")
+check("web_opener rejects non-http scheme", bad_url == nil and type(bad_url_err) == "string")
+
+local mb_flags, mb_icon, mb_btn = plugin.call("zerdium.messagebox", "build_flags", {
+    icon = "warning", buttons = "yes_no", topmost = true
+})
+check("messagebox build_flags warning+yes_no+topmost",
+      mb_icon == "warning" and mb_btn == "yes_no" and (mb_flags & 0x34) == 0x34)
+
+local cmds = m1das.list_commands()
+local found_web, found_mb = nil, nil
+for _, c in ipairs(cmds) do
+    if c.name == "web.open" then found_web = c end
+    if c.name == "ui.messagebox" then found_mb = c end
+end
+check("m1das.list_commands includes web.open options",
+      found_web ~= nil and found_web.category == "Browser" and #found_web.options == 3
+      and found_web.options[2].type == "select" and #found_web.options[2].choices == 4)
+check("m1das.list_commands includes ui.messagebox options",
+      found_mb ~= nil and found_mb.category == "User Interface" and #found_mb.options == 5
+      and found_mb.options[3].type == "select" and found_mb.options[5].type == "checkbox")
 
 -- Clean unload
 check("plugin.unload", plugin.unload("zerdium.audit_guard") == true and plugin.get("zerdium.audit_guard") == nil)

@@ -104,13 +104,46 @@ static int l_m1das_exec(lua_State *L) {
 static int l_m1das_register_command(lua_State *L) {
     const char *name = luaL_checkstring(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    const char *desc = luaL_optstring(L, 3, "");
 
     get_cmds_table(L);
     lua_newtable(L);
     lua_pushstring(L, name); lua_setfield(L, -2, "name");
-    lua_pushstring(L, desc); lua_setfield(L, -2, "description");
     lua_pushvalue(L, 2);     lua_setfield(L, -2, "handler");
+
+    if (lua_istable(L, 3)) {
+        lua_getfield(L, 3, "label");
+        if (!lua_isstring(L, -1)) { lua_pop(L, 1); lua_pushstring(L, name); }
+        lua_setfield(L, -2, "label");
+
+        lua_getfield(L, 3, "category");
+        if (!lua_isstring(L, -1)) { lua_pop(L, 1); lua_pushstring(L, "General"); }
+        lua_setfield(L, -2, "category");
+
+        lua_getfield(L, 3, "description");
+        if (!lua_isstring(L, -1)) { lua_pop(L, 1); lua_pushstring(L, ""); }
+        lua_setfield(L, -2, "description");
+
+        lua_getfield(L, 3, "target");
+        if (!lua_isstring(L, -1)) { lua_pop(L, 1); lua_pushstring(L, "client"); }
+        lua_setfield(L, -2, "target");
+
+        lua_getfield(L, 3, "options");
+        if (lua_istable(L, -1)) {
+            lua_setfield(L, -2, "options");
+        } else {
+            lua_pop(L, 1);
+            lua_newtable(L);
+            lua_setfield(L, -2, "options");
+        }
+    } else {
+        const char *desc = luaL_optstring(L, 3, "");
+        lua_pushstring(L, name);      lua_setfield(L, -2, "label");
+        lua_pushstring(L, "General"); lua_setfield(L, -2, "category");
+        lua_pushstring(L, desc);      lua_setfield(L, -2, "description");
+        lua_pushstring(L, "client");  lua_setfield(L, -2, "target");
+        lua_newtable(L);              lua_setfield(L, -2, "options");
+    }
+
     lua_setfield(L, -2, name);
     lua_pop(L, 1);
     return 0;
@@ -124,8 +157,13 @@ static int l_m1das_list_commands(lua_State *L) {
     while (lua_next(L, -2) != 0) {
         if (lua_istable(L, -1)) {
             lua_newtable(L);
-            lua_getfield(L, -2, "name");        lua_setfield(L, -2, "name");
-            lua_getfield(L, -2, "description"); lua_setfield(L, -2, "description");
+            static const char *const fields[] = {
+                "name", "label", "category", "description", "target", "options", NULL
+            };
+            for (int f = 0; fields[f]; ++f) {
+                lua_getfield(L, -2, fields[f]);
+                lua_setfield(L, -2, fields[f]);
+            }
             lua_seti(L, -5, i++);
         }
         lua_pop(L, 1);

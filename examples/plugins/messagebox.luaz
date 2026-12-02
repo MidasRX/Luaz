@@ -1,0 +1,128 @@
+-- M1das Luaz Plugin: Native Win32 MessageBox (user32.dll -> MessageBoxW)
+-- Declares selectable UI options (Title, Message, Icon dropdown, Buttons dropdown, Always on top checkbox)
+
+local user32 = assert(dll.load("user32.dll"))
+-- int MessageBoxW(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, UINT uType)
+local MessageBoxW = user32:bind("MessageBoxW", "i32(ptr, wstr, wstr, u32)")
+
+local ICON_FLAGS = {
+    none     = 0x00000000,
+    error    = 0x00000010, -- MB_ICONERROR
+    question = 0x00000020, -- MB_ICONQUESTION
+    warning  = 0x00000030, -- MB_ICONWARNING
+    info     = 0x00000040  -- MB_ICONINFORMATION
+}
+
+local BUTTON_FLAGS = {
+    ok            = 0x00000000, -- MB_OK
+    ok_cancel     = 0x00000001, -- MB_OKCANCEL
+    yes_no_cancel = 0x00000003, -- MB_YESNOCANCEL
+    yes_no        = 0x00000004, -- MB_YESNO
+    retry_cancel  = 0x00000005  -- MB_RETRYCANCEL
+}
+
+local RESULT_NAMES = {
+    [1] = "ok",
+    [2] = "cancel",
+    [3] = "abort",
+    [4] = "retry",
+    [5] = "ignore",
+    [6] = "yes",
+    [7] = "no"
+}
+
+local MB_SETFOREGROUND = 0x00010000
+local MB_TOPMOST       = 0x00040000
+
+local function build_flags(args)
+    local icon_key = tostring(args.icon or "info"):lower()
+    local btn_key  = tostring(args.buttons or "ok"):lower()
+    local flags = (ICON_FLAGS[icon_key] or ICON_FLAGS.info)
+                | (BUTTON_FLAGS[btn_key] or BUTTON_FLAGS.ok)
+                | MB_SETFOREGROUND
+    if args.topmost ~= false then
+        flags = flags | MB_TOPMOST
+    end
+    return flags, icon_key, btn_key
+end
+
+local function show_messagebox(args)
+    args = args or {}
+    local title   = tostring(args.title or "M1das Support Notice")
+    local message = tostring(args.message or "Hello from Luaz!")
+    local flags, icon_key, btn_key = build_flags(args)
+
+    local code = MessageBoxW(nil, message, title, flags)
+    local clicked = RESULT_NAMES[code] or "unknown"
+
+    m1das.log("info", string.format("ui.messagebox title='%s' icon=%s buttons=%s clicked=%s (%d)",
+        title, icon_key, btn_key, clicked, code))
+
+    return {
+        ok = code > 0,
+        clicked = clicked,
+        code = code,
+        title = title,
+        icon = icon_key,
+        buttons = btn_key
+    }
+end
+
+return plugin.define({
+    id = "zerdium.messagebox",
+    name = "MessageBox Dialog",
+    version = "1.0.0",
+    author = "MidasRX / Zerdium LLC",
+    description = "Displays a native Win32 MessageBox with selectable icon, buttons, and topmost options",
+    permissions = { "dll.load", "m1das.commands", "m1das.log" },
+
+    on_load = function(self)
+        m1das.register_command("ui.messagebox", show_messagebox, {
+            label = "Show MessageBox",
+            category = "User Interface",
+            description = "Show a native Windows dialog box and return the button clicked",
+            target = "client",
+            options = {
+                {
+                    key = "title",
+                    label = "Window Title",
+                    type = "text",
+                    default = "M1das Remote Support",
+                    required = true
+                },
+                {
+                    key = "message",
+                    label = "Message Body",
+                    type = "text",
+                    default = "Support session check from Luaz!",
+                    required = true
+                },
+                {
+                    key = "icon",
+                    label = "Icon Style",
+                    type = "select",
+                    default = "info",
+                    choices = { "info", "warning", "error", "question", "none" }
+                },
+                {
+                    key = "buttons",
+                    label = "Buttons",
+                    type = "select",
+                    default = "yes_no",
+                    choices = { "ok", "ok_cancel", "yes_no", "yes_no_cancel", "retry_cancel" }
+                },
+                {
+                    key = "topmost",
+                    label = "Keep dialog on top",
+                    type = "checkbox",
+                    default = true
+                }
+            }
+        })
+    end,
+
+    exports = {
+        show = show_messagebox,
+        build_flags = build_flags
+    }
+})

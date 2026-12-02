@@ -93,3 +93,26 @@ plugin.reload("zerdium.sysinfo")
 ```
 
 All previous hooks registered under `"zerdium.sysinfo"` are stripped before the updated file executes, preventing duplicate callbacks or stale state.
+
+---
+
+## Selectable UI Options (`m1das.register_command`)
+
+Plugins can declare typed UI controls (`text`, `select`, `checkbox`, `number`) so host UIs (M1das, Zerdium M3, Electron Lite) automatically render forms, dropdowns, and checkboxes without hardcoded host code:
+
+```lua
+m1das.register_command("web.open", open_web_page, {
+    label = "Open Web Page",
+    category = "Browser",
+    description = "Open an HTTP/HTTPS URL in the selected browser",
+    target = "client",
+    options = {
+        { key = "url",       label = "Web Page URL", type = "text",     default = "https://github.com/MidasRX/Luaz", required = true },
+        { key = "browser",   label = "Browser",      type = "select",   default = "default", choices = { "default", "edge", "chrome", "firefox" } },
+        { key = "incognito", label = "Private Mode", type = "checkbox", default = false }
+    }
+})
+```
+
+See working examples in [`examples/plugins/web_opener.luaz`](../examples/plugins/web_opener.luaz) and [`examples/plugins/messagebox.luaz`](../examples/plugins/messagebox.luaz).
+

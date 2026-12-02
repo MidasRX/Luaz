@@ -1,0 +1,103 @@
+-- M1das Luaz Plugin: Web Page Opener (Win32 shell32.dll -> ShellExecuteW)
+-- Declares selectable UI options (URL, Browser dropdown, Private/Incognito checkbox)
+
+local shell32 = assert(dll.load("shell32.dll"))
+-- HINSTANCE ShellExecuteW(HWND, LPCWSTR lpOperation, LPCWSTR lpFile, LPCWSTR lpParameters, LPCWSTR lpDirectory, INT nShowCmd)
+local ShellExecuteW = shell32:bind("ShellExecuteW", "u64(ptr, wstr, wstr, wstr, wstr, i32)")
+
+local SW_SHOWNORMAL = 1
+
+local function validate_url(url)
+    if type(url) ~= "string" then return nil, "url must be a string" end
+    local trimmed = url:match("^%s*(.-)%s*$")
+    if not trimmed:match("^https?://.+") then
+        return nil, "only http:// and https:// URLs are allowed"
+    end
+    return trimmed, nil
+end
+
+local function open_web_page(args)
+    args = args or {}
+    local url, err = validate_url(args.url or "https://github.com/MidasRX/Luaz")
+    if not url then
+        return { ok = false, error = err }
+    end
+
+    local browser = tostring(args.browser or "default"):lower()
+    local incognito = args.incognito == true
+
+    local target_exe = url
+    local params = nil
+
+    if browser == "edge" then
+        target_exe = "msedge.exe"
+        params = (incognito and "--inprivate " or "") .. url
+    elseif browser == "chrome" then
+        target_exe = "chrome.exe"
+        params = (incognito and "--incognito " or "") .. url
+    elseif browser == "firefox" then
+        target_exe = "firefox.exe"
+        params = (incognito and "-private-window " or "") .. url
+    end
+
+    -- ShellExecuteW returns > 32 on success
+    local rc = ShellExecuteW(nil, "open", target_exe, params, nil, SW_SHOWNORMAL)
+    local ok = rc > 32
+
+    m1das.log(ok and "info" or "error",
+        string.format("web.open browser=%s url=%s rc=%d", browser, url, rc))
+
+    return {
+        ok = ok,
+        url = url,
+        browser = browser,
+        incognito = incognito,
+        shell_rc = rc
+    }
+end
+
+return plugin.define({
+    id = "zerdium.web_opener",
+    name = "Web Page Opener",
+    version = "1.0.0",
+    author = "MidasRX / Zerdium LLC",
+    description = "Opens an HTTP/HTTPS web page in the default or selected browser using shell32.dll",
+    permissions = { "dll.load", "m1das.commands", "m1das.log" },
+
+    on_load = function(self)
+        m1das.register_command("web.open", open_web_page, {
+            label = "Open Web Page",
+            category = "Browser",
+            description = "Open a URL in the default or chosen web browser",
+            target = "client",
+            options = {
+                {
+                    key = "url",
+                    label = "Web Page URL",
+                    type = "text",
+                    default = "https://github.com/MidasRX/Luaz",
+                    placeholder = "https://example.com",
+                    required = true
+                },
+                {
+                    key = "browser",
+                    label = "Browser",
+                    type = "select",
+                    default = "default",
+                    choices = { "default", "edge", "chrome", "firefox" }
+                },
+                {
+                    key = "incognito",
+                    label = "Open in Private / Incognito mode",
+                    type = "checkbox",
+                    default = false
+                }
+            }
+        })
+    end,
+
+    exports = {
+        open = open_web_page,
+        validate_url = validate_url
+    }
+})

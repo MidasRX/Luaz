@@ -196,9 +196,29 @@ function dll.last_error() end
 ---@field pid integer
 ---@field host_attached boolean
 
+---@class LuazCommandOption
+---@field key string Argument key passed to the handler table
+---@field label string UI field label
+---@field type "text"|"select"|"checkbox"|"number" Control widget type
+---@field default? any Default value
+---@field choices? string[] Selectable dropdown options (when type == "select")
+---@field placeholder? string Input placeholder text
+---@field required? boolean
+
+---@class LuazCommandSpec
+---@field label? string Display label in UI
+---@field category? string Grouping category (e.g. "Browser", "User Interface")
+---@field description? string Short help text
+---@field target? "client"|"host"|"both"
+---@field options? LuazCommandOption[] Selectable fields & options rendered by host UI
+
 ---@class LuazCommandMeta
 ---@field name string
+---@field label string
+---@field category string
 ---@field description string
+---@field target string
+---@field options LuazCommandOption[]
 
 ---@class LuazM1dasLib
 ---@field version string
@@ -213,8 +233,8 @@ function m1das.clients() end
 
 ---@param name string
 ---@param handler fun(args: table): any
----@param description? string
-function m1das.register_command(name, handler, description) end
+---@param spec_or_desc? string|LuazCommandSpec
+function m1das.register_command(name, handler, spec_or_desc) end
 
 ---@return LuazCommandMeta[]
 function m1das.list_commands() end

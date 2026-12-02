@@ -18,7 +18,7 @@
 ## Built-In Globals (No `require()` Needed)
 - `plugin`: `define(manifest)`, `load(path)`, `reload(id)`, `unload(id)`, `list()`, `get(id)`, `on(ev, fn, owner?)`, `emit(ev, ...)`, `call(id, fn, ...)`, `validate(manifest)`
 - `dll`: `load(path)`, `bind(lib, fn, sig)`, `load_plugin(path)`, `unload_plugin(id)`, `list_plugins()`, `buffer(size_or_str)`, `last_error()`
-- `m1das`: `version`, `log(lvl, msg)`, `clients()`, `register_command(name, fn, desc?)`, `list_commands()`, `dispatch_command(name, args?)`, `send_packet(id, ev, bytes?)`, `exec(id, cmd)`, `host_info()`
+- `m1das`: `version`, `log(lvl, msg)`, `clients()`, `register_command(name, fn, spec_or_desc?)` (supports `{label, category, description, options=[{key,label,type,default,choices}]}`), `list_commands()`, `dispatch_command(name, args?)`, `send_packet(id, ev, bytes?)`, `exec(id, cmd)`, `host_info()`
 - `json`: `encode(tbl)`, `decode(str)`
 - `crypto`: `sha256(bytes)`, `random_bytes(n)`, `to_hex(bytes)`, `from_hex(hex)`, `comms_magic(key32, cnonce16, snonce16)`
 - `fs`: `read(path)`, `write(path, bytes)`, `exists(path)`, `is_dir(path)`, `mkdir(path)`, `remove(path)`, `list(dir)`
