@@ -50,5 +50,64 @@
         ]
       }
     }
+  },
+  "$defs": {
+    "commandUiLayout": {
+      "type": "object",
+      "description": "Optional command-level declarative UI layout dimensions",
+      "properties": {
+        "cols": { "type": "integer", "minimum": 1 },
+        "columns": { "type": "integer", "minimum": 1 },
+        "w": { "type": "number", "minimum": 0 },
+        "width": { "type": "number", "minimum": 0 },
+        "h": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "label_w": { "type": "number" },
+        "label_width": { "type": "number" }
+      }
+    },
+    "commandOption": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "key": { "type": "string" },
+        "label": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": ["text", "textarea", "password", "select", "checkbox", "number", "slider", "label", "divider", "layout"]
+        },
+        "default": {},
+        "choices": { "type": "array", "items": { "type": "string" } },
+        "placeholder": { "type": "string" },
+        "required": { "type": "boolean" },
+        "w": { "type": "number", "minimum": 0 },
+        "width": { "type": "number", "minimum": 0 },
+        "h": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "label_w": { "type": "number" },
+        "label_width": { "type": "number" },
+        "row": { "type": "integer", "minimum": 0 },
+        "inline": { "type": ["boolean", "integer"] },
+        "same_line": { "type": ["boolean", "integer"] },
+        "cols": { "type": "integer", "minimum": 1 },
+        "span": { "type": "integer", "minimum": 1 },
+        "min": { "type": "number" },
+        "max": { "type": "number" }
+      }
+    },
+    "commandSpec": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "target": { "type": "string", "enum": ["client", "host", "both"] },
+        "ui": { "$ref": "#/$defs/commandUiLayout" },
+        "cols": { "type": "integer", "minimum": 1 },
+        "h": { "type": "number", "minimum": 0 },
+        "label_w": { "type": "number" },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/commandOption" } }
+      }
+    }
   }
 }

@@ -1,0 +1,39 @@
+-- Luaz Example Plugin: Declarative Zero-Code UI & Dimensions
+-- Drop into M1das Plugins/ to render a full Material 3 form with zero UI code.
+
+local function apply_settings(args)
+    args = args or {}
+    return {
+        ok = true,
+        host = tostring(args.host or "127.0.0.1"),
+        port = tonumber(args.port) or 8080,
+        quality = tonumber(args.quality) or 75,
+        tls = (args.tls ~= false),
+        notes = tostring(args.notes or "")
+    }
+end
+
+return plugin.define({
+    id = "zerdium.ui_layout_demo",
+    name = "UI Layout Demo",
+    version = "1.0.0",
+    author = "MidasRX / Zerdium LLC",
+    description = "Demonstrates declarative UI dimensions (w, h, row, cols, span, slider, textarea).",
+    permissions = { "m1das.commands" },
+    on_load = function()
+        m1das.register_command("ui.demo_apply", apply_settings, {
+            label = "Apply Settings",
+            category = "UI Demo",
+            description = "Configure host, port, slider quality, TLS toggle, and notes.",
+            target = "both",
+            ui = { cols = 2, h = 215 },
+            options = {
+                { key = "host",    label = "Target Host", type = "text",     default = "127.0.0.1", w = 0.68, row = 1 },
+                { key = "port",    label = "Port",        type = "number",   default = 8080, min = 1, max = 65535, w = 0.32, row = 1 },
+                { key = "quality", label = "Quality (%)", type = "slider",   default = 75, min = 10, max = 100, span = 1 },
+                { key = "tls",     label = "Enable TLS",  type = "checkbox", default = true, span = 1 },
+                { key = "notes",   label = "Notes",       type = "textarea", placeholder = "Optional config...", h = 68, span = 2 }
+            }
+        })
+    end
+})

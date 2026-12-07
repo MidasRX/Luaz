@@ -171,6 +171,39 @@ local t2 = theme.load(packed_theme)
 check("theme.load binary ZTHM verified", t2.name == t1.name and t2.colors.background == t1.colors.background)
 fs.remove(packed_theme)
 
+-- 11. Large JSON encode (>8KB nested + booleans) regression test (no luaL_Buffer stack corruption)
+local big_items = {}
+for i = 1, 120 do
+    big_items[i] = {
+        idx = i,
+        name = "entry_" .. tostring(i) .. "_payload_verification",
+        enabled = (i % 2 == 0),
+        nested = { a = true, b = false, tags = { "alpha", "beta", "gamma" } }
+    }
+end
+local big_json = json.encode({ count = #big_items, items = big_items })
+check("json.encode > 8KB nested + booleans", #big_json > 8192, #big_json)
+local big_dec = json.decode(big_json)
+check("json.decode large payload roundtrip",
+      big_dec.count == 120 and #big_dec.items == 120 and big_dec.items[120].enabled == true and big_dec.items[119].enabled == false)
+
+-- 12. Declarative plugin UI dimensions & command-level ui table preservation
+plugin.load("examples\\plugins\\ui_layout_demo.luaz")
+local found_ui = nil
+for _, c in ipairs(m1das.list_commands()) do
+    if c.name == "ui.demo_apply" then found_ui = c end
+end
+check("m1das.list_commands preserves command ui layout",
+      found_ui ~= nil and found_ui.ui ~= nil and found_ui.ui.cols == 2 and found_ui.ui.h == 215)
+check("m1das.list_commands preserves option dimensions",
+      found_ui ~= nil and #found_ui.options == 5
+      and found_ui.options[1].w == 0.68 and found_ui.options[1].row == 1
+      and found_ui.options[3].type == "slider" and found_ui.options[3].max == 100
+      and found_ui.options[4].default == true
+      and found_ui.options[5].type == "textarea" and found_ui.options[5].h == 68 and found_ui.options[5].span == 2)
+local ui_res = m1das.dispatch_command("ui.demo_apply", { host = "10.0.0.5", port = 9000, quality = 88, tls = true })
+check("m1das.dispatch_command ui.demo_apply", ui_res.ok == true and ui_res.port == 9000 and ui_res.quality == 88)
+
 -- Clean unload
 check("plugin.unload", plugin.unload("zerdium.audit_guard") == true and plugin.get("zerdium.audit_guard") == nil)
 check("dll.unload_plugin", dll.unload_plugin("zerdium.sample_native") == true)

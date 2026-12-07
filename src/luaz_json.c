@@ -16,30 +16,66 @@
 
 /* ---------- Encoder ---------- */
 
-static void buf_append_escaped(luaL_Buffer *B, const char *s, size_t len) {
-    luaL_addchar(B, '"');
+typedef struct JsonBuf {
+    char  *data;
+    size_t len;
+    size_t cap;
+} JsonBuf;
+
+static int jb_reserve(JsonBuf *B, size_t extra) {
+    if (B->len + extra <= B->cap) return 1;
+    size_t ncap = B->cap ? B->cap * 2 : 512;
+    while (ncap < B->len + extra) ncap *= 2;
+    char *nd = (char *)realloc(B->data, ncap);
+    if (!nd) return 0;
+    B->data = nd;
+    B->cap = ncap;
+    return 1;
+}
+
+static int jb_char(JsonBuf *B, char c) {
+    if (!jb_reserve(B, 1)) return 0;
+    B->data[B->len++] = c;
+    return 1;
+}
+
+static int jb_lstr(JsonBuf *B, const char *s, size_t n) {
+    if (!jb_reserve(B, n)) return 0;
+    if (n > 0) memcpy(B->data + B->len, s, n);
+    B->len += n;
+    return 1;
+}
+
+static int jb_str(JsonBuf *B, const char *s) {
+    return jb_lstr(B, s, strlen(s));
+}
+
+static int buf_append_escaped(JsonBuf *B, const char *s, size_t len) {
+    if (!jb_char(B, '"')) return 0;
     for (size_t i = 0; i < len; ++i) {
         unsigned char c = (unsigned char)s[i];
+        int ok = 1;
         switch (c) {
-        case '"':  luaL_addstring(B, "\\\""); break;
-        case '\\': luaL_addstring(B, "\\\\"); break;
-        case '\b': luaL_addstring(B, "\\b");  break;
-        case '\f': luaL_addstring(B, "\\f");  break;
-        case '\n': luaL_addstring(B, "\\n");  break;
-        case '\r': luaL_addstring(B, "\\r");  break;
-        case '\t': luaL_addstring(B, "\\t");  break;
+        case '"':  ok = jb_lstr(B, "\\\"", 2); break;
+        case '\\': ok = jb_lstr(B, "\\\\", 2); break;
+        case '\b': ok = jb_lstr(B, "\\b",  2); break;
+        case '\f': ok = jb_lstr(B, "\\f",  2); break;
+        case '\n': ok = jb_lstr(B, "\\n",  2); break;
+        case '\r': ok = jb_lstr(B, "\\r",  2); break;
+        case '\t': ok = jb_lstr(B, "\\t",  2); break;
         default:
             if (c < 0x20) {
                 char hex[8];
-                snprintf(hex, sizeof(hex), "\\u%04x", c);
-                luaL_addstring(B, hex);
+                int n = snprintf(hex, sizeof(hex), "\\u%04x", c);
+                ok = jb_lstr(B, hex, (size_t)n);
             } else {
-                luaL_addchar(B, (char)c);
+                ok = jb_char(B, (char)c);
             }
             break;
         }
+        if (!ok) return 0;
     }
-    luaL_addchar(B, '"');
+    return jb_char(B, '"');
 }
 
 static int is_array_table(lua_State *L, int idx, lua_Integer *out_len) {
@@ -66,83 +102,95 @@ static int is_array_table(lua_State *L, int idx, lua_Integer *out_len) {
     return 1;
 }
 
-static void encode_value(lua_State *L, int idx, luaL_Buffer *B, int depth) {
+static int encode_value(lua_State *L, int idx, JsonBuf *B, int depth, char *err_buf, size_t err_cap) {
     if (depth > JSON_MAX_DEPTH) {
-        luaL_error(L, "json.encode: maximum nesting depth exceeded");
+        snprintf(err_buf, err_cap, "json.encode: maximum nesting depth exceeded");
+        return 0;
     }
     idx = lua_absindex(L, idx);
     int t = lua_type(L, idx);
     switch (t) {
     case LUA_TNIL:
-        luaL_addstring(B, "null");
+        if (!jb_lstr(B, "null", 4)) goto oom;
         break;
     case LUA_TBOOLEAN:
-        luaL_addstring(B, lua_toboolean(L, idx) ? "true" : "false");
+        if (lua_toboolean(L, idx)) { if (!jb_lstr(B, "true", 4)) goto oom; }
+        else                       { if (!jb_lstr(B, "false", 5)) goto oom; }
         break;
     case LUA_TNUMBER:
         if (lua_isinteger(L, idx)) {
             char num[64];
-            snprintf(num, sizeof(num), "%lld", (long long)lua_tointeger(L, idx));
-            luaL_addstring(B, num);
+            int n = snprintf(num, sizeof(num), "%lld", (long long)lua_tointeger(L, idx));
+            if (!jb_lstr(B, num, (size_t)n)) goto oom;
         } else {
             double d = (double)lua_tonumber(L, idx);
             if (!isfinite(d)) {
-                luaL_addstring(B, "null");
+                if (!jb_lstr(B, "null", 4)) goto oom;
             } else {
                 char num[64];
-                snprintf(num, sizeof(num), "%.14g", d);
-                luaL_addstring(B, num);
+                int n = snprintf(num, sizeof(num), "%.14g", d);
+                if (!jb_lstr(B, num, (size_t)n)) goto oom;
             }
         }
         break;
     case LUA_TSTRING: {
         size_t len = 0;
         const char *s = lua_tolstring(L, idx, &len);
-        buf_append_escaped(B, s, len);
+        if (!buf_append_escaped(B, s, len)) goto oom;
         break;
     }
     case LUA_TTABLE: {
+        luaL_checkstack(L, 4, "json.encode stack overflow");
         lua_Integer arr_len = 0;
         if (is_array_table(L, idx, &arr_len)) {
-            luaL_addchar(B, '[');
+            if (!jb_char(B, '[')) goto oom;
             for (lua_Integer i = 1; i <= arr_len; ++i) {
-                if (i > 1) luaL_addchar(B, ',');
+                if (i > 1 && !jb_char(B, ',')) goto oom;
                 lua_geti(L, idx, i);
-                encode_value(L, -1, B, depth + 1);
+                int ok = encode_value(L, -1, B, depth + 1, err_buf, err_cap);
                 lua_pop(L, 1);
+                if (!ok) return 0;
             }
-            luaL_addchar(B, ']');
+            if (!jb_char(B, ']')) goto oom;
         } else {
-            luaL_addchar(B, '{');
+            if (!jb_char(B, '{')) goto oom;
             int first = 1;
             lua_pushnil(L);
             while (lua_next(L, idx) != 0) {
                 if (lua_type(L, -2) == LUA_TSTRING) {
-                    if (!first) luaL_addchar(B, ',');
+                    if (!first && !jb_char(B, ',')) { lua_pop(L, 2); goto oom; }
                     first = 0;
                     size_t klen = 0;
                     const char *k = lua_tolstring(L, -2, &klen);
-                    buf_append_escaped(B, k, klen);
-                    luaL_addchar(B, ':');
-                    encode_value(L, -1, B, depth + 1);
+                    if (!buf_append_escaped(B, k, klen) || !jb_char(B, ':')) { lua_pop(L, 2); goto oom; }
+                    if (!encode_value(L, -1, B, depth + 1, err_buf, err_cap)) { lua_pop(L, 2); return 0; }
                 }
                 lua_pop(L, 1);
             }
-            luaL_addchar(B, '}');
+            if (!jb_char(B, '}')) goto oom;
         }
         break;
     }
     default:
-        luaL_error(L, "json.encode: unsupported type '%s'", lua_typename(L, t));
+        snprintf(err_buf, err_cap, "json.encode: unsupported type '%s'", lua_typename(L, t));
+        return 0;
     }
+    return 1;
+oom:
+    snprintf(err_buf, err_cap, "json.encode: out of memory");
+    return 0;
 }
 
 static int l_json_encode(lua_State *L) {
     luaL_checkany(L, 1);
-    luaL_Buffer B;
-    luaL_buffinit(L, &B);
-    encode_value(L, 1, &B, 0);
-    luaL_pushresult(&B);
+    JsonBuf B = { NULL, 0, 0 };
+    char err_buf[256] = { 0 };
+    if (!encode_value(L, 1, &B, 0, err_buf, sizeof(err_buf))) {
+        free(B.data);
+        return luaL_error(L, "%s", err_buf[0] ? err_buf : "json.encode failed");
+    }
+    lua_pushlstring(L, B.data ? B.data : "", B.len);
+    free(B.data);
     return 1;
 }
 

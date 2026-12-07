@@ -135,6 +135,18 @@ static int l_m1das_register_command(lua_State *L) {
             lua_newtable(L);
             lua_setfield(L, -2, "options");
         }
+
+        static const char *const ui_fields[] = {
+            "ui", "cols", "columns", "w", "width", "h", "height", "label_w", "label_width", NULL
+        };
+        for (int uf = 0; ui_fields[uf]; ++uf) {
+            lua_getfield(L, 3, ui_fields[uf]);
+            if (!lua_isnil(L, -1)) {
+                lua_setfield(L, -2, ui_fields[uf]);
+            } else {
+                lua_pop(L, 1);
+            }
+        }
     } else {
         const char *desc = luaL_optstring(L, 3, "");
         lua_pushstring(L, name);      lua_setfield(L, -2, "label");
@@ -158,11 +170,16 @@ static int l_m1das_list_commands(lua_State *L) {
         if (lua_istable(L, -1)) {
             lua_newtable(L);
             static const char *const fields[] = {
-                "name", "label", "category", "description", "target", "options", NULL
+                "name", "label", "category", "description", "target", "options",
+                "ui", "cols", "columns", "w", "width", "h", "height", "label_w", "label_width", NULL
             };
             for (int f = 0; fields[f]; ++f) {
                 lua_getfield(L, -2, fields[f]);
-                lua_setfield(L, -2, fields[f]);
+                if (!lua_isnil(L, -1)) {
+                    lua_setfield(L, -2, fields[f]);
+                } else {
+                    lua_pop(L, 1);
+                }
             }
             lua_seti(L, -5, i++);
         }

@@ -196,21 +196,48 @@ function dll.last_error() end
 ---@field pid integer
 ---@field host_attached boolean
 
+---@class LuazCommandUiLayout
+---@field cols? integer Number of auto-grid columns (e.g. 2)
+---@field columns? integer Alias for cols
+---@field w? number Optional container width in px
+---@field width? number Alias for w
+---@field h? number Optional card/container height in px
+---@field height? number Alias for h
+---@field label_w? number Default label width in px (0=auto, <0=stacked above)
+---@field label_width? number Alias for label_w
+
 ---@class LuazCommandOption
----@field key string Argument key passed to the handler table
----@field label string UI field label
----@field type "text"|"select"|"checkbox"|"number" Control widget type
+---@field key? string Argument key passed to the handler table (optional for label/divider/layout)
+---@field label? string UI field label
+---@field type "text"|"textarea"|"password"|"select"|"checkbox"|"number"|"slider"|"label"|"divider"|"layout" Control widget type
 ---@field default? any Default value
 ---@field choices? string[] Selectable dropdown options (when type == "select")
 ---@field placeholder? string Input placeholder text
 ---@field required? boolean
+---@field w? number Width: 0=auto, 0<w<=1 fraction of row, >1 pixels
+---@field width? number Alias for w
+---@field h? number Height in pixels (textarea, tall text, or layout card)
+---@field height? number Alias for h
+---@field label_w? number Label column width in px (0=auto, <0=stacked above)
+---@field label_width? number Alias for label_w
+---@field row? integer Consecutive options with matching row > 0 render side-by-side
+---@field inline? boolean|integer Place option on same horizontal line as previous option
+---@field same_line? boolean|integer Alias for inline
+---@field cols? integer Grid columns when type == "layout"
+---@field span? integer Number of grid columns spanned (default 1)
+---@field min? number Minimum value for slider/number
+---@field max? number Maximum value for slider/number
 
 ---@class LuazCommandSpec
 ---@field label? string Display label in UI
 ---@field category? string Grouping category (e.g. "Browser", "User Interface")
 ---@field description? string Short help text
 ---@field target? "client"|"host"|"both"
----@field options? LuazCommandOption[] Selectable fields & options rendered by host UI
+---@field ui? LuazCommandUiLayout Optional command-level UI dimensions & grid layout
+---@field cols? integer Shorthand for ui.cols
+---@field h? number Shorthand for ui.h
+---@field label_w? number Shorthand for ui.label_w
+---@field options? LuazCommandOption[] Declarative fields & layout rendered by host UI
 
 ---@class LuazCommandMeta
 ---@field name string
@@ -218,6 +245,10 @@ function dll.last_error() end
 ---@field category string
 ---@field description string
 ---@field target string
+---@field ui? LuazCommandUiLayout
+---@field cols? integer
+---@field h? number
+---@field label_w? number
 ---@field options LuazCommandOption[]
 
 ---@class LuazM1dasLib

@@ -133,16 +133,32 @@ LUAZ_API int luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
     }
 
     /* 2. Execute chunk in sandboxed introspection state to extract plugin manifest + registered command UI options */
-    char manifest_json[16384];
-    snprintf(manifest_json, sizeof(manifest_json), "{\"source\":\"%s\"}", luaz_path);
+    char *manifest_json = NULL;
+    size_t man_len = 0;
     if (lua_pcall(L, 0, 1, 0) == LUA_OK) {
         const char *meta_code =
             "return json.encode({ plugins = plugin.list(), commands = m1das.list_commands() })";
         if (luaz_dostring(L, meta_code, "=pack_meta") == LUA_OK && lua_isstring(L, -1)) {
-            snprintf(manifest_json, sizeof(manifest_json), "%s", lua_tostring(L, -1));
+            const char *ms = lua_tolstring(L, -1, &man_len);
+            manifest_json = (char *)malloc(man_len + 1);
+            if (manifest_json) {
+                memcpy(manifest_json, ms, man_len);
+                manifest_json[man_len] = '\0';
+            }
         }
     }
     luaz_close(L);
+
+    if (!manifest_json) {
+        size_t fb_cap = strlen(luaz_path) + 64;
+        manifest_json = (char *)malloc(fb_cap);
+        if (!manifest_json) {
+            free(bc.data);
+            snprintf(err_buf, err_cap, "out of memory");
+            return LUA_ERRMEM;
+        }
+        man_len = (size_t)snprintf(manifest_json, fb_cap, "{\"source\":\"%s\"}", luaz_path);
+    }
 
     /* 3. Optional native DLL payload */
     uint8_t *dll_bytes = NULL;
@@ -151,16 +167,16 @@ LUAZ_API int luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
         dll_bytes = read_entire_file(opt_dll_path, &dll_len);
         if (!dll_bytes) {
             free(bc.data);
+            free(manifest_json);
             snprintf(err_buf, err_cap, "cannot read native dll '%s'", opt_dll_path);
             return LUA_ERRFILE;
         }
     }
 
-    size_t man_len = strlen(manifest_json);
     size_t payload_total = man_len + bc.len + dll_len;
     uint8_t *payload = (uint8_t *)malloc(payload_total ? payload_total : 1);
     if (!payload) {
-        free(bc.data); free(dll_bytes);
+        free(bc.data); free(dll_bytes); free(manifest_json);
         snprintf(err_buf, err_cap, "out of memory");
         return LUA_ERRMEM;
     }
@@ -168,6 +184,7 @@ LUAZ_API int luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
     memcpy(payload, manifest_json, man_len);
     memcpy(payload + man_len, bc.data, bc.len);
     if (dll_len > 0) memcpy(payload + man_len + bc.len, dll_bytes, dll_len);
+    free(manifest_json);
     free(bc.data);
     free(dll_bytes);
 
