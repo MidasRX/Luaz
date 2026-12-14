@@ -80,6 +80,7 @@ LUAZ_API lua_State *luaz_newstate(void);
 LUAZ_API void       luaz_close(lua_State *L);
 LUAZ_API void       luaz_openlibs(lua_State *L);
 LUAZ_API void       luaz_openlibs_ex(lua_State *L, uint32_t caps);
+LUAZ_API void       luaz_apply_sandbox(lua_State *L, uint32_t max_instructions);
 
 /* Host integration */
 LUAZ_API void       luaz_set_host_api(lua_State *L, const LuazHostApi *api);

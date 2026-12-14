@@ -102,6 +102,134 @@ LUAZ_API void luaz_openlibs(lua_State *L) {
     luaz_openlibs_ex(L, LUAZ_CAP_ALL);
 }
 
+static int sandbox_getenv_stub(lua_State *L) {
+    (void)L;
+    lua_pushnil(L);
+    return 1;
+}
+
+static int sandbox_blocked_api(lua_State *L) {
+    const char *name = lua_tostring(L, lua_upvalueindex(1));
+    return luaL_error(L, "sandbox: '%s' is disabled in server sandbox", name ? name : "api");
+}
+
+static int sandbox_safe_load(lua_State *L) {
+    /* Allow text-only Lua chunks; reject binary bytecode ('b' mode or 0x1B header) */
+    size_t len = 0;
+    const char *chunk = luaL_checklstring(L, 1, &len);
+    const char *chunkname = luaL_optstring(L, 2, "=(load)");
+    const char *mode = luaL_optstring(L, 3, "t");
+    if (strchr(mode, 'b') != NULL || (len > 0 && (unsigned char)chunk[0] == 0x1Bu)) {
+        lua_pushnil(L);
+        lua_pushstring(L, "sandbox: binary bytecode loading is disabled");
+        return 2;
+    }
+    int env = (!lua_isnone(L, 4));
+    int status = luaL_loadbufferx(L, chunk, len, chunkname, "t");
+    if (status != LUA_OK) {
+        lua_pushnil(L);
+        lua_insert(L, -2);
+        return 2;
+    }
+    if (env) {
+        lua_pushvalue(L, 4);
+        if (!lua_setupvalue(L, -2, 1)) {
+            lua_pop(L, 1);
+        }
+    }
+    return 1;
+}
+
+static void sandbox_instruction_hook(lua_State *L, lua_Debug *ar) {
+    (void)ar;
+    luaL_error(L, "sandbox: instruction limit exceeded");
+}
+
+LUAZ_API void luaz_apply_sandbox(lua_State *L, uint32_t max_instructions) {
+    if (!L) return;
+
+    /* 1. Replace `os` with a strict read-only time-only table (no execute/exit/remove/rename/getenv) */
+    lua_getglobal(L, "os");
+    if (lua_istable(L, -1)) {
+        lua_newtable(L);
+        static const char *const kSafeOs[] = { "clock", "date", "difftime", "time", NULL };
+        for (int i = 0; kSafeOs[i]; ++i) {
+            lua_getfield(L, -2, kSafeOs[i]);
+            if (!lua_isnil(L, -1)) {
+                lua_setfield(L, -2, kSafeOs[i]);
+            } else {
+                lua_pop(L, 1);
+            }
+        }
+        lua_pushcfunction(L, sandbox_getenv_stub);
+        lua_setfield(L, -2, "getenv");
+        lua_setglobal(L, "os");
+    }
+    lua_pop(L, 1);
+
+    /* 2. Remove dangerous standard & native globals completely */
+    static const char *const kDropGlobals[] = {
+        "io", "debug", "package", "dll", "fs",
+        "dofile", "loadfile", "require",
+        "crypt_nt", "net", "webproxy_native", "face3d_native",
+        NULL
+    };
+    for (int i = 0; kDropGlobals[i]; ++i) {
+        lua_pushnil(L);
+        lua_setglobal(L, kDropGlobals[i]);
+    }
+
+    /* 3. Purge restricted libraries from registry._LOADED so nothing can re-acquire them */
+    lua_getfield(L, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
+    if (lua_istable(L, -1)) {
+        static const char *const kDropLoaded[] = {
+            "io", "os", "debug", "package", "dll", "fs",
+            "crypt_nt", "net", "webproxy_native", "face3d_native",
+            NULL
+        };
+        for (int i = 0; kDropLoaded[i]; ++i) {
+            lua_pushnil(L);
+            lua_setfield(L, -2, kDropLoaded[i]);
+        }
+    }
+    lua_pop(L, 1);
+
+    /* 4. Strip file-loading / file-writing sub-functions from `plugin` and `theme` */
+    lua_getglobal(L, "plugin");
+    if (lua_istable(L, -1)) {
+        lua_pushstring(L, "plugin.load");
+        lua_pushcclosure(L, sandbox_blocked_api, 1);
+        lua_setfield(L, -2, "load");
+
+        lua_pushstring(L, "plugin.reload");
+        lua_pushcclosure(L, sandbox_blocked_api, 1);
+        lua_setfield(L, -2, "reload");
+    }
+    lua_pop(L, 1);
+
+    lua_getglobal(L, "theme");
+    if (lua_istable(L, -1)) {
+        lua_pushstring(L, "theme.load");
+        lua_pushcclosure(L, sandbox_blocked_api, 1);
+        lua_setfield(L, -2, "load");
+
+        lua_pushstring(L, "theme.pack");
+        lua_pushcclosure(L, sandbox_blocked_api, 1);
+        lua_setfield(L, -2, "pack");
+    }
+    lua_pop(L, 1);
+
+    /* 5. Replace `load` with text-only loader (forbids crafted binary Lua VM bytecode) */
+    lua_pushcfunction(L, sandbox_safe_load);
+    lua_setglobal(L, "load");
+
+    /* 6. Install instruction-count watchdog to prevent infinite-loop DoS */
+    if (max_instructions > 0) {
+        int count = (max_instructions > 0x7FFFFFFFu) ? 0x7FFFFFFF : (int)max_instructions;
+        lua_sethook(L, sandbox_instruction_hook, LUA_MASKCOUNT, count);
+    }
+}
+
 LUAZ_API void luaz_set_host_api(lua_State *L, const LuazHostApi *api) {
     if (!api) {
         lua_pushnil(L);

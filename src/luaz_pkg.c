@@ -116,10 +116,11 @@ LUAZ_API int luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
                               const char *opt_dll_path, char *err_buf, size_t err_cap) {
     lua_State *L = luaz_newstate();
     if (!L) { snprintf(err_buf, err_cap, "cannot allocate VM"); return LUA_ERRMEM; }
-    luaz_openlibs(L);
+    luaz_openlibs_ex(L, LUAZ_CAP_PLUGIN | LUAZ_CAP_M1DAS | LUAZ_CAP_JSON | LUAZ_CAP_CRYPTO | LUAZ_CAP_THEME);
+    luaz_apply_sandbox(L, 2000000u);
 
-    /* 1. Compile .luaz source into Lua 5.5.1 bytecode */
-    if (luaL_loadfile(L, luaz_path) != LUA_OK) {
+    /* 1. Compile .luaz text source into Lua 5.5.1 bytecode (forbid disguised raw binary bytecode) */
+    if (luaL_loadfilex(L, luaz_path, "t") != LUA_OK) {
         snprintf(err_buf, err_cap, "compile error: %s", lua_tostring(L, -1));
         luaz_close(L);
         return LUA_ERRSYNTAX;
