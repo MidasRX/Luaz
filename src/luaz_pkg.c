@@ -112,12 +112,45 @@ static uint8_t *read_entire_file(const char *path, size_t *out_len) {
     return buf;
 }
 
+static int pack_stub_blocked(lua_State *L) {
+    const char *name = lua_tostring(L, lua_upvalueindex(1));
+    return luaL_error(L, "sandbox: '%s' is disabled during controller packing", name ? name : "api");
+}
+
+static int pack_stub_index(lua_State *L) {
+    const char *mod = lua_tostring(L, lua_upvalueindex(1));
+    const char *key = lua_tostring(L, 2);
+    char label[96];
+    snprintf(label, sizeof(label), "%s.%s", mod ? mod : "api", key ? key : "?");
+    lua_pushstring(L, label);
+    lua_pushcclosure(L, pack_stub_blocked, 1);
+    return 1;
+}
+
+static void install_pack_client_stubs(lua_State *L) {
+    /* Client plugins often probe `pcall(dll.load, ...)` or `pcall(io.open, ...)` at top-level.
+       Providing non-nil dead stub tables lets `pcall(dll.load, ...)` return false cleanly
+       instead of throwing `attempt to index a nil value (global 'dll')` before pcall runs,
+       while still blocking 100% of native/FS/IO calls on the controller. */
+    static const char *const kStubMods[] = { "dll", "fs", "io", "crypt_nt", "net", "webproxy_native", NULL };
+    for (int i = 0; kStubMods[i]; ++i) {
+        lua_newtable(L);
+        lua_newtable(L);
+        lua_pushstring(L, kStubMods[i]);
+        lua_pushcclosure(L, pack_stub_index, 1);
+        lua_setfield(L, -2, "__index");
+        lua_setmetatable(L, -2);
+        lua_setglobal(L, kStubMods[i]);
+    }
+}
+
 LUAZ_API int luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
                               const char *opt_dll_path, char *err_buf, size_t err_cap) {
     lua_State *L = luaz_newstate();
     if (!L) { snprintf(err_buf, err_cap, "cannot allocate VM"); return LUA_ERRMEM; }
     luaz_openlibs_ex(L, LUAZ_CAP_PLUGIN | LUAZ_CAP_M1DAS | LUAZ_CAP_JSON | LUAZ_CAP_CRYPTO | LUAZ_CAP_THEME);
-    luaz_apply_sandbox(L, 2000000u);
+    luaz_apply_sandbox(L, 4000000u);
+    install_pack_client_stubs(L);
 
     /* 1. Compile .luaz text source into Lua 5.5.1 bytecode (forbid disguised raw binary bytecode) */
     if (luaL_loadfilex(L, luaz_path, "t") != LUA_OK) {
@@ -136,10 +169,35 @@ LUAZ_API int luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
     /* 2. Execute chunk in sandboxed introspection state to extract plugin manifest + registered command UI options */
     char *manifest_json = NULL;
     size_t man_len = 0;
-    if (lua_pcall(L, 0, 1, 0) == LUA_OK) {
+    int run_rc = lua_pcall(L, 0, 1, 0);
+    if (run_rc != LUA_OK) {
+        lua_pop(L, 1); /* pop error; still inspect any plugin.define() / register_command() already registered */
+    }
+    {
         const char *meta_code =
-            "return json.encode({ plugins = plugin.list(), commands = m1das.list_commands() })";
+            "local ps = plugin.list() or {}\n"
+            "local cs = m1das.list_commands() or {}\n"
+            "if #ps > 0 or #cs > 0 then\n"
+            "  return json.encode({ plugins = ps, commands = cs })\n"
+            "end\n"
+            "return nil";
         if (luaz_dostring(L, meta_code, "=pack_meta") == LUA_OK && lua_isstring(L, -1)) {
+            const char *ms = lua_tolstring(L, -1, &man_len);
+            manifest_json = (char *)malloc(man_len + 1);
+            if (manifest_json) {
+                memcpy(manifest_json, ms, man_len);
+                manifest_json[man_len] = '\0';
+            }
+        }
+    }
+    if (!manifest_json) {
+        /* Fallback valid JSON using json.encode so Windows backslashes are properly escaped */
+        lua_getglobal(L, "json");
+        lua_getfield(L, -1, "encode");
+        lua_newtable(L);
+        lua_pushstring(L, luaz_path);
+        lua_setfield(L, -2, "source");
+        if (lua_pcall(L, 1, 1, 0) == LUA_OK && lua_isstring(L, -1)) {
             const char *ms = lua_tolstring(L, -1, &man_len);
             manifest_json = (char *)malloc(man_len + 1);
             if (manifest_json) {
@@ -151,14 +209,13 @@ LUAZ_API int luaz_pack_plugin(const char *luaz_path, const char *out_lzpkg_path,
     luaz_close(L);
 
     if (!manifest_json) {
-        size_t fb_cap = strlen(luaz_path) + 64;
-        manifest_json = (char *)malloc(fb_cap);
+        manifest_json = (char *)malloc(32);
         if (!manifest_json) {
             free(bc.data);
             snprintf(err_buf, err_cap, "out of memory");
             return LUA_ERRMEM;
         }
-        man_len = (size_t)snprintf(manifest_json, fb_cap, "{\"source\":\"%s\"}", luaz_path);
+        man_len = (size_t)snprintf(manifest_json, 32, "{}");
     }
 
     /* 3. Optional native DLL payload */
