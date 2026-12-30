@@ -306,7 +306,7 @@ static int l_plugin_list(lua_State *L) {
     while (lua_next(L, -2) != 0) {
         if (lua_istable(L, -1)) {
             lua_newtable(L);
-            static const char *const fields[] = { "id", "name", "version", "author", "description", "_source", NULL };
+            static const char *const fields[] = { "id", "name", "version", "author", "description", "_source", "settings", NULL };
             for (int i = 0; fields[i]; ++i) {
                 lua_getfield(L, -2, fields[i]);
                 lua_setfield(L, -2, fields[i]);
