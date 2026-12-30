@@ -57,12 +57,26 @@
 ** =======================================================
 */
 
+#if defined(_WIN64) && defined(_MSC_VER) && !defined(__cplusplus)
+typedef struct luaz_win64_jmp_buf {
+  unsigned long long slots[32]; /* 256 bytes: GPRs + MXCSR + XMM6..XMM15 */
+} luaz_win64_jmp_buf;
+extern int luaz_win64_setjmp(luaz_win64_jmp_buf *buf);
+extern l_noret luaz_win64_longjmp(luaz_win64_jmp_buf *buf, int val);
+
+typedef struct lua_longjmp {
+  struct lua_longjmp *previous;
+  luaz_win64_jmp_buf b;
+  volatile TStatus status;  /* error code */
+} lua_longjmp;
+#else
 /* chained list of long jump buffers */
 typedef struct lua_longjmp {
   struct lua_longjmp *previous;
   jmp_buf b;
   volatile TStatus status;  /* error code */
 } lua_longjmp;
+#endif
 
 
 /*
@@ -97,6 +111,13 @@ static void LUAI_TRY (lua_State *L, lua_longjmp *c, Pfunc f, void *ud) {
 /* in POSIX, use _longjmp/_setjmp (more efficient) */
 #define LUAI_THROW(L,c)		_longjmp((c)->b, 1)
 #define LUAI_TRY(L,c,f,ud)	if (_setjmp((c)->b) == 0) ((f)(L, ud))
+
+#elif defined(_WIN64) && defined(_MSC_VER)		/* }{ */
+
+/* Win64: direct register context save/restore avoids RtlUnwindEx CFG/SEHOP
+   validation failure inside manually mapped modules */
+#define LUAI_THROW(L,c)		luaz_win64_longjmp(&(c)->b, 1)
+#define LUAI_TRY(L,c,f,ud)	if (luaz_win64_setjmp(&(c)->b) == 0) ((f)(L, ud))
 
 #else							/* }{ */
 
